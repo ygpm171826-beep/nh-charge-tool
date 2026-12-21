@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NH Charge 운영·장애 분석 대시보드 (시범판)</title>
+  <title>NH Charge 운영·장애 분석 대시보드</title>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
@@ -13,7 +13,6 @@
       --text: #1f2937;
       --muted: #6b7280;
       --primary: #0f766e;
-      --primary-light: #ccfbf1;
       --danger: #dc2626;
       --warn: #d97706;
       --ok: #16a34a;
@@ -30,7 +29,7 @@
     header {
       background: #0f172a;
       color: #fff;
-      padding: 14px 20px;
+      padding: 14px 18px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -48,7 +47,7 @@
     .upload-btn {
       background: var(--primary);
       color: #fff;
-      padding: 8px 14px;
+      padding: 10px 14px;
       border-radius: 8px;
       font-size: 13px;
       font-weight: 600;
@@ -57,19 +56,20 @@
     }
     .upload-btn.secondary { background: #334155; }
     input[type="file"] { display: none; }
-    #fileStatus { font-size: 12px; color: #cbd5e1; }
+    #fileStatus { font-size: 12px; color: #cbd5e1; width: 100%; }
 
     nav {
       background: #fff;
       border-bottom: 1px solid var(--border);
       display: flex;
       overflow-x: auto;
-      padding: 0 12px;
+      padding: 0 8px;
+      -webkit-overflow-scrolling: touch;
     }
     nav button {
       border: none;
       background: none;
-      padding: 12px 16px;
+      padding: 14px 16px;
       font-size: 14px;
       font-weight: 600;
       color: var(--muted);
@@ -82,7 +82,7 @@
       border-bottom-color: var(--primary);
     }
 
-    main { max-width: 1280px; margin: 0 auto; padding: 18px; }
+    main { max-width: 1280px; margin: 0 auto; padding: 14px; }
     .tab-pane { display: none; }
     .tab-pane.active { display: block; }
 
@@ -97,41 +97,43 @@
 
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 12px;
-      margin-bottom: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
     }
     .kpi-card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 14px 16px;
+      padding: 12px 14px;
     }
-    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-    .kpi-value { font-size: 22px; font-weight: 700; color: var(--text); }
-    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .kpi-value { font-size: 20px; font-weight: 700; color: var(--text); }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
 
     .grid-2 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-      gap: 14px;
-      margin-bottom: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
     }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 16px;
-      margin-bottom: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
     }
     .card h2 {
-      margin: 0 0 12px;
+      margin: 0 0 10px;
       font-size: 15px;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
+      gap: 6px;
     }
-    .chart-wrap { position: relative; height: 270px; width: 100%; }
+    .chart-wrap { position: relative; height: 250px; width: 100%; }
 
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td {
@@ -142,11 +144,11 @@
     }
     th { background: #f8fafc; font-weight: 600; color: #374151; position: sticky; top: 0; }
     td.num, th.num { text-align: right; }
-    .table-wrap { overflow-x: auto; max-height: 360px; }
+    .table-wrap { overflow-x: auto; max-height: 360px; -webkit-overflow-scrolling: touch; }
 
     .badge {
       display: inline-block;
-      padding: 2px 8px;
+      padding: 3px 9px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 700;
@@ -160,15 +162,17 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 10px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     select {
-      padding: 8px 12px;
+      padding: 10px 12px;
       border-radius: 8px;
       border: 1px solid #cbd5e1;
       font-size: 14px;
       background: #fff;
       min-width: 240px;
+      flex: 1;
+      max-width: 400px;
     }
     .clickable-row { cursor: pointer; }
     .clickable-row:hover { background: #f0fdfa; }
@@ -188,7 +192,7 @@
 <header>
   <div>
     <h1>NH Charge 운영·장애 분석 대시보드</h1>
-    <div class="sub">시범판 · 브라우저 내부 집계 (원본 데이터 외부 전송 없음)</div>
+    <div class="sub">자사(NH) 기준 자동 분리 · 상업운전 개시일(최초충전일) 자동 추출</div>
   </div>
   <div class="upload-bar">
     <label class="upload-btn">
@@ -199,7 +203,7 @@
       ② 콜센터 장애접수 (선택)
       <input type="file" id="faultFile" accept=".xlsx,.xls,.csv" />
     </label>
-    <span id="fileStatus">파일을 업로드해 주세요</span>
+    <span id="fileStatus">파일을 선택해 주세요</span>
   </div>
 </header>
 
@@ -213,8 +217,8 @@
 
 <main>
   <div id="emptyState" class="empty-state">
-    <h3>상단의 [① 충전실적 업로드] 버튼으로 <code>2024년 실적.xlsx</code> 파일을 선택해 주세요.</h3>
-    <p>파일을 읽는 즉시 5개 화면의 요약본이 가볍게 생성됩니다.</p>
+    <h3>상단 [① 충전실적 업로드] 버튼으로 실적 엑셀 파일을 선택해 주세요.</h3>
+    <p>NH로 시작하지 않는 타사 충전기 이용 건은 자동으로 분리 집계됩니다.</p>
   </div>
 
   <!-- 1. 종합 대시보드 -->
@@ -222,7 +226,7 @@
     <div class="kpi-grid" id="overviewKpis"></div>
     <div class="grid-2">
       <div class="card">
-        <h2>월별 충전량(kWh) &amp; 건수 추이</h2>
+        <h2>월별 충전량(kWh) &amp; 건수 추이 (NH 자사)</h2>
         <div class="chart-wrap"><canvas id="chartMonthly"></canvas></div>
       </div>
       <div class="card">
@@ -240,6 +244,10 @@
         <div class="chart-wrap"><canvas id="chartMember"></canvas></div>
       </div>
     </div>
+    <div class="card">
+      <h2>타사 충전기 이용 내역 (NH 미시작 · 통계 제외 분리) <span id="extCountBadge" class="badge warn">0건</span></h2>
+      <div class="table-wrap"><table id="tblExternal"></table></div>
+    </div>
   </section>
 
   <!-- 2. 충전소 효율 분석 -->
@@ -250,8 +258,8 @@
       우하단 = 우수 운영 / 좌하단 = 이용 활성화 검토
     </div>
     <div class="card">
-      <h2>충전소 효율 vs 비정상 종료율 매트릭스</h2>
-      <div class="chart-wrap" style="height: 320px;"><canvas id="chartScatter"></canvas></div>
+      <h2>충전소 효율 vs 비정상 종료율 매트릭스 (NH 자사)</h2>
+      <div class="chart-wrap" style="height: 300px;"><canvas id="chartScatter"></canvas></div>
     </div>
     <div class="grid-2">
       <div class="card">
@@ -272,7 +280,7 @@
       <div class="table-wrap"><table id="tblAlerts"></table></div>
     </div>
     <div class="card">
-      <h2>모델ID별 충전종료사유 분포</h2>
+      <h2>모델ID별 충전종료사유 분포 (NH 자사)</h2>
       <div class="table-wrap"><table id="tblModels"></table></div>
     </div>
     <div class="card">
@@ -296,13 +304,13 @@
   <!-- 5. 충전소별 상세 현황 -->
   <section id="tab-station" class="tab-pane">
     <div class="station-toolbar">
-      <label for="stationSelect"><strong>충전소 선택:</strong></label>
+      <label for="stationSelect"><strong>충전소:</strong></label>
       <select id="stationSelect"></select>
       <span id="stationBadge"></span>
     </div>
     <div class="kpi-grid" id="stationKpis"></div>
     <div class="card">
-      <h2>충전기(기별) 개별 비교 표</h2>
+      <h2>충전기(기별) 개별 비교 표 (최초 충전일 포함)</h2>
       <div class="table-wrap"><table id="tblStationChargers"></table></div>
     </div>
     <div class="grid-2">
@@ -334,12 +342,13 @@ let state = {
   hourly: Array(24).fill(0),
   roaming: {},
   member: {},
-  stations: {},      // stationName -> summary
-  chargers: {},      // chargerId -> summary
-  models: {},        // modelId -> summary
+  stations: {},
+  chargers: {},
+  models: {},
   issues: [],
-  totals: { count: 0, kwh: 0, fee: 0, pay: 0, abnormal: 0, zeroKwh: 0, months: 1 },
-  csFaults: []       // { date, station, chargerId, detail }
+  external: [],
+  totals: { count: 0, kwh: 0, fee: 0, pay: 0, abnormal: 0, zeroKwh: 0, months: 1, extCount: 0, extFee: 0 },
+  csFaults: []
 };
 
 function fmt(n) { return Math.round(n || 0).toLocaleString('ko-KR'); }
@@ -349,7 +358,6 @@ function destroyChart(id) {
   if (charts[id]) { charts[id].destroy(); delete charts[id]; }
 }
 
-// 탭 전환
 document.querySelectorAll('nav button').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
@@ -359,7 +367,6 @@ document.querySelectorAll('nav button').forEach(btn => {
   });
 });
 
-// ① 충전실적 업로드
 document.getElementById('perfFile').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -370,7 +377,8 @@ document.getElementById('perfFile').addEventListener('change', async (e) => {
     const sheetName = wb.SheetNames.includes('ag-grid') ? 'ag-grid' : wb.SheetNames[0];
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
     processPerfData(rows);
-    document.getElementById('fileStatus').textContent = `적재 완료: ${file.name} (${fmt(rows.length)}건)`;
+    document.getElementById('fileStatus').textContent =
+      `적재 완료: ${file.name} (자사 ${fmt(state.totals.count)}건 / 타사분리 ${fmt(state.totals.extCount)}건)`;
     document.getElementById('emptyState').style.display = 'none';
     document.querySelector('nav button[data-tab="overview"]').click();
     renderAll();
@@ -380,7 +388,6 @@ document.getElementById('perfFile').addEventListener('change', async (e) => {
   }
 });
 
-// ② 콜센터 장애접수 업로드 (선택)
 document.getElementById('faultFile').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -408,18 +415,23 @@ document.getElementById('faultFile').addEventListener('change', async (e) => {
   }
 });
 
-function parseMonthHour(val) {
-  if (!val) return { ym: '미상', hour: null };
-  let s = '';
+function parseDateInfo(val) {
+  if (!val) return { ymd: '', ym: '미상', hour: null };
   if (typeof val === 'number') {
     const d = XLSX.SSF.parse_date_code(val);
-    if (!d) return { ym: '미상', hour: null };
-    return { ym: `${d.y}-${String(d.m).padStart(2, '0')}`, hour: d.H };
+    if (!d) return { ymd: '', ym: '미상', hour: null };
+    const ym = `${d.y}-${String(d.m).padStart(2, '0')}`;
+    const ymd = `${ym}-${String(d.d).padStart(2, '0')}`;
+    return { ymd, ym, hour: d.H };
   }
-  s = String(val);
+  const s = String(val);
   const m = s.match(/(\d{4})[-./](\d{2})[-./](\d{2})(?:[ T](\d{2}))?/);
-  if (m) return { ym: `${m[1]}-${m[2]}`, hour: m[4] !== undefined ? parseInt(m[4], 10) : null };
-  return { ym: '미상', hour: null };
+  if (m) {
+    const ym = `${m[1]}-${m[2]}`;
+    const ymd = `${ym}-${m[3]}`;
+    return { ymd, ym, hour: m[4] !== undefined ? parseInt(m[4], 10) : null };
+  }
+  return { ymd: '', ym: '미상', hour: null };
 }
 
 function processPerfData(rows) {
@@ -433,13 +445,14 @@ function processPerfData(rows) {
     chargers: {},
     models: {},
     issues: [],
-    totals: { count: 0, kwh: 0, fee: 0, pay: 0, abnormal: 0, zeroKwh: 0, months: 1 },
+    external: [],
+    totals: { count: 0, kwh: 0, fee: 0, pay: 0, abnormal: 0, zeroKwh: 0, months: 1, extCount: 0, extFee: 0 },
     csFaults: state.csFaults
   };
 
   for (const r of rows) {
+    const cid = String(r['충전기'] || '').trim();
     const st = String(r['충전소'] || '미상').trim();
-    const cid = String(r['충전기'] || '미상').trim();
     const model = String(r['모델ID'] || '미상').trim();
     const kwh = Number(r['충전량(kWh)'] || 0);
     const fee = Number(r['충전요금'] || 0);
@@ -448,9 +461,18 @@ function processPerfData(rows) {
     const trade = String(r['거래분류'] || '미상').trim() || '미상';
     const mem = String(r['회원구분'] || '미상').trim() || '미상';
     const payRes = String(r['결제처리결과'] || '').trim();
-    const isAb = ABNORMAL_REASONS.has(reason);
-    const { ym, hour } = parseMonthHour(r['충전시작일시'] || r['거래일자']);
+    const operator = String(r['충전사업자'] || '').trim();
+    const { ymd, ym, hour } = parseDateInfo(r['충전시작일시'] || r['거래일자']);
 
+    // NH로 시작하지 않으면 타사 충전기 이용 건으로 별도 분리
+    if (!cid.startsWith('NH')) {
+      s.totals.extCount++;
+      s.totals.extFee += fee;
+      s.external.push({ date: ymd, stationId: String(r['충전소ID'] || ''), station: st, chargerId: cid, kwh, fee, operator });
+      continue;
+    }
+
+    const isAb = ABNORMAL_REASONS.has(reason);
     s.totals.count++;
     s.totals.kwh += kwh;
     s.totals.fee += fee;
@@ -474,6 +496,7 @@ function processPerfData(rows) {
         name: st, chargers: new Set(), models: new Set(),
         count: 0, kwh: 0, fee: 0, pay: 0, abnormal: 0,
         pl: 0, es: 0, other: 0, zero: 0,
+        firstDate: ymd || '9999-99-99',
         monthly: {}, hourly: Array(24).fill(0), member: {}
       };
     }
@@ -481,6 +504,7 @@ function processPerfData(rows) {
     so.chargers.add(cid);
     so.models.add(model);
     so.count++; so.kwh += kwh; so.fee += fee; so.pay += pay;
+    if (ymd && ymd < so.firstDate) so.firstDate = ymd;
     if (isAb) so.abnormal++;
     if (reason === 'PowerLoss') so.pl++;
     if (reason === 'EmergencyStop') so.es++;
@@ -491,14 +515,16 @@ function processPerfData(rows) {
     if (hour !== null && hour >= 0 && hour < 24) so.hourly[hour]++;
     so.member[mem] = (so.member[mem] || 0) + 1;
 
-    // 충전기별 집계
+    // 충전기별 집계 (최초 충전일 포함)
     if (!s.chargers[cid]) {
       s.chargers[cid] = {
         id: cid, station: st, model,
+        firstDate: ymd || '9999-99-99',
         count: 0, kwh: 0, normal: 0, other: 0, pl: 0, es: 0, zero: 0
       };
     }
     const co = s.chargers[cid];
+    if (ymd && ymd < co.firstDate) co.firstDate = ymd;
     co.count++; co.kwh += kwh;
     if (reason === 'Local' || reason === 'EVDisconnected') co.normal++;
     else if (reason === 'Other') co.other++;
@@ -522,8 +548,7 @@ function processPerfData(rows) {
     if (kwh === 0 || ['실패', '실패(결제 완료)', '요청', '제외'].includes(payRes)) {
       if (s.issues.length < 100) {
         s.issues.push({
-          date: String(r['거래일자'] || '').slice(0, 10),
-          txId: String(r['거래고유번호'] || ''),
+          date: ymd, txId: String(r['거래고유번호'] || ''),
           station: st, chargerId: cid, kwh, pay, payRes: payRes || '-', reason
         });
       }
@@ -546,11 +571,11 @@ function renderOverview() {
   const t = state.totals;
   const abRate = t.count ? (t.abnormal / t.count * 100) : 0;
   document.getElementById('overviewKpis').innerHTML = `
-    <div class="kpi-card"><div class="kpi-label">총 충전건수</div><div class="kpi-value">${fmt(t.count)}건</div><div class="kpi-sub">${t.months}개월 누적</div></div>
+    <div class="kpi-card"><div class="kpi-label">자사(NH) 충전건수</div><div class="kpi-value">${fmt(t.count)}건</div><div class="kpi-sub">${Object.keys(state.stations).length}개소 / ${Object.keys(state.chargers).length}기</div></div>
     <div class="kpi-card"><div class="kpi-label">총 충전량</div><div class="kpi-value">${fmt1(t.kwh)} kWh</div><div class="kpi-sub">건당 평균 ${fmt1(t.count ? t.kwh/t.count : 0)} kWh</div></div>
-    <div class="kpi-card"><div class="kpi-label">총 충전요금 (매출 기준)</div><div class="kpi-value">${fmt(t.fee)}원</div><div class="kpi-sub">자사 결제금액 ${fmt(t.pay)}원</div></div>
-    <div class="kpi-card"><div class="kpi-label">비정상 종료율</div><div class="kpi-value">${abRate.toFixed(1)}%</div><div class="kpi-sub">Other·PowerLoss·EmergencyStop</div></div>
-    <div class="kpi-card"><div class="kpi-label">0kWh 종료 건수</div><div class="kpi-value">${fmt(t.zeroKwh)}건</div><div class="kpi-sub">충전 실패/즉시 종료 의심</div></div>
+    <div class="kpi-card"><div class="kpi-label">총 충전요금 (매출)</div><div class="kpi-value">${fmt(t.fee)}원</div><div class="kpi-sub">자사 결제금액 ${fmt(t.pay)}원</div></div>
+    <div class="kpi-card"><div class="kpi-label">비정상 종료율</div><div class="kpi-value">${abRate.toFixed(1)}%</div><div class="kpi-sub">Other·PowerLoss·ES</div></div>
+    <div class="kpi-card"><div class="kpi-label">타사 충전기 분리</div><div class="kpi-value">${fmt(t.extCount)}건</div><div class="kpi-sub">${fmt(t.extFee)}원 (통계 제외)</div></div>
   `;
 
   const months = Object.keys(state.monthly).filter(m => m !== '미상').sort();
@@ -601,17 +626,22 @@ function renderOverview() {
     data: { labels: mKeys, datasets: [{ label: '건수', data: mKeys.map(k => state.member[k]), backgroundColor: '#0284c7' }] },
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
   });
+
+  // 타사 충전기 분리 표
+  document.getElementById('extCountBadge').textContent = `${fmt(state.external.length)}건`;
+  let eHtml = `<thead><tr><th>거래일자</th><th>충전소ID</th><th>충전소명</th><th>충전기ID</th><th class="num">충전량(kWh)</th><th class="num">충전요금</th><th>충전사업자</th></tr></thead><tbody>`;
+  if (!state.external.length) eHtml += `<tr><td colspan="7">타사 충전기 이용 내역이 없습니다.</td></tr>`;
+  for (const x of state.external) {
+    eHtml += `<tr><td>${x.date}</td><td>${x.stationId}</td><td>${x.station}</td><td>${x.chargerId}</td><td class="num">${fmt1(x.kwh)}</td><td class="num">${fmt(x.fee)}</td><td>${x.operator}</td></tr>`;
+  }
+  document.getElementById('tblExternal').innerHTML = eHtml + '</tbody>';
 }
 
 function renderEfficiency() {
   const list = Object.values(state.stations).map(s => {
     const chCount = s.chargers.size || 1;
     return {
-      name: s.name,
-      chCount,
-      count: s.count,
-      kwh: s.kwh,
-      fee: s.fee,
+      name: s.name, chCount, count: s.count, kwh: s.kwh, fee: s.fee,
       kwhPerChMonth: s.kwh / chCount / state.totals.months,
       abRate: s.count ? (s.abnormal / s.count * 100) : 0
     };
@@ -646,7 +676,7 @@ function renderEfficiency() {
 }
 
 function renderStationTable(elId, rows) {
-  let html = `<thead><tr><th>충전소</th><th class="num">충전기</th><th class="num">건수</th><th class="num">충전량(kWh)</th><th class="num">충전요금</th><th class="num">비정상률</th></tr></thead><tbody>`;
+  let html = `<thead><tr><th>충전소</th><th class="num">기수</th><th class="num">건수</th><th class="num">충전량(kWh)</th><th class="num">충전요금</th><th class="num">비정상률</th></tr></thead><tbody>`;
   for (const r of rows) {
     html += `<tr class="clickable-row" onclick="jumpToStation('${r.name.replace(/'/g, "\\'")}')">
       <td>${r.name}</td><td class="num">${r.chCount}기</td><td class="num">${fmt(r.count)}</td>
@@ -677,7 +707,7 @@ function renderFaults() {
   document.getElementById('tblAlerts').innerHTML = aHtml + '</tbody>';
 
   const models = Object.values(state.models).sort((a, b) => b.count - a.count);
-  let mHtml = `<thead><tr><th>모델ID</th><th class="num">충전기수</th><th class="num">총건수</th><th class="num">정상(Local/EV)</th><th class="num">Other</th><th class="num">PowerLoss</th><th class="num">EmergencyStop</th><th class="num">비정상률</th></tr></thead><tbody>`;
+  let mHtml = `<thead><tr><th>모델ID</th><th class="num">충전기수</th><th class="num">총건수</th><th class="num">정상</th><th class="num">Other</th><th class="num">PowerLoss</th><th class="num">EmergencyStop</th><th class="num">비정상률</th></tr></thead><tbody>`;
   for (const m of models) {
     const ab = m.other + m.pl + m.es;
     mHtml += `<tr><td>${m.model}</td><td class="num">${m.chargers.size}</td><td class="num">${fmt(m.count)}</td>
@@ -704,9 +734,7 @@ function renderCS() {
   ` : '';
   let html = `<thead><tr><th>충전소명</th><th class="num">고장접수 건수</th></tr></thead><tbody>`;
   if (!top.length) html += `<tr><td colspan="2">연동된 콜센터 장애접수 데이터가 없습니다.</td></tr>`;
-  for (const [st, cnt] of top) {
-    html += `<tr><td>${st}</td><td class="num">${cnt}건</td></tr>`;
-  }
+  for (const [st, cnt] of top) html += `<tr><td>${st}</td><td class="num">${cnt}건</td></tr>`;
   document.getElementById('tblCsStations').innerHTML = html + '</tbody>';
 }
 
@@ -727,19 +755,20 @@ function renderStationDetail(name) {
     : (abRate >= 12 ? `<span class="badge warn">주의</span>` : `<span class="badge ok">정상</span>`);
   document.getElementById('stationBadge').innerHTML = badge;
 
+  const firstStr = (s.firstDate && s.firstDate !== '9999-99-99') ? s.firstDate : '-';
   document.getElementById('stationKpis').innerHTML = `
-    <div class="kpi-card"><div class="kpi-label">충전기 수 / 모델</div><div class="kpi-value">${s.chargers.size}기</div><div class="kpi-sub">${Array.from(s.models).join(', ')}</div></div>
-    <div class="kpi-card"><div class="kpi-label">총 충전건수</div><div class="kpi-value">${fmt(s.count)}건</div></div>
+    <div class="kpi-card"><div class="kpi-label">충전기 수 / 개시일</div><div class="kpi-value">${s.chargers.size}기</div><div class="kpi-sub">개시일: ${firstStr}</div></div>
+    <div class="kpi-card"><div class="kpi-label">총 충전건수</div><div class="kpi-value">${fmt(s.count)}건</div><div class="kpi-sub">${Array.from(s.models).join(', ')}</div></div>
     <div class="kpi-card"><div class="kpi-label">총 충전량</div><div class="kpi-value">${fmt1(s.kwh)} kWh</div><div class="kpi-sub">기당 월평균 ${fmt1(s.kwh / s.chargers.size / state.totals.months)} kWh</div></div>
     <div class="kpi-card"><div class="kpi-label">총 충전요금</div><div class="kpi-value">${fmt(s.fee)}원</div></div>
     <div class="kpi-card"><div class="kpi-label">비정상 종료율</div><div class="kpi-value">${abRate.toFixed(1)}%</div><div class="kpi-sub">PL ${s.pl} / ES ${s.es} / Other ${s.other}</div></div>
   `;
 
-  // 기별 비교표
   const chList = Object.values(state.chargers).filter(c => c.station === name).sort((a, b) => a.id.localeCompare(b.id));
-  let cHtml = `<thead><tr><th>충전기 ID</th><th>모델ID</th><th class="num">건수</th><th class="num">충전량(kWh)</th><th class="num">정상</th><th class="num">Other</th><th class="num">PowerLoss</th><th class="num">EmergencyStop</th><th class="num">0kWh</th></tr></thead><tbody>`;
+  let cHtml = `<thead><tr><th>충전기 ID</th><th>모델ID</th><th>최초충전일</th><th class="num">건수</th><th class="num">충전량(kWh)</th><th class="num">정상</th><th class="num">Other</th><th class="num">PowerLoss</th><th class="num">ES</th><th class="num">0kWh</th></tr></thead><tbody>`;
   for (const c of chList) {
-    cHtml += `<tr><td>${c.id}</td><td>${c.model}</td><td class="num">${fmt(c.count)}</td><td class="num">${fmt1(c.kwh)}</td>
+    const cFirst = (c.firstDate && c.firstDate !== '9999-99-99') ? c.firstDate : '-';
+    cHtml += `<tr><td>${c.id}</td><td>${c.model}</td><td>${cFirst}</td><td class="num">${fmt(c.count)}</td><td class="num">${fmt1(c.kwh)}</td>
       <td class="num">${fmt(c.normal)}</td><td class="num">${c.other}</td>
       <td class="num" style="color:${c.pl?'#dc2626':'inherit'};font-weight:700">${c.pl}</td>
       <td class="num" style="color:${c.es?'#dc2626':'inherit'};font-weight:700">${c.es}</td>
@@ -770,12 +799,11 @@ function renderStationDetail(name) {
     options: { responsive: true, maintainAspectRatio: false }
   });
 
-  // 콜센터 최근 접수 내역
   const matched = state.csFaults.filter(f => f.station.includes(name) || name.includes(f.station)).slice(-15).reverse();
   let fHtml = `<thead><tr><th>접수일</th><th>충전기ID</th><th>내용</th></tr></thead><tbody>`;
   if (!matched.length) fHtml += `<tr><td colspan="3">매칭되는 콜센터 고장접수 내역이 없습니다.</td></tr>`;
   for (const f of matched) {
-    fHtml += `<tr><td>${f.date}</td><td>${f.chargerId}</td><td style="white-space:normal;min-width:200px;">${f.detail}</td></tr>`;
+    fHtml += `<tr><td>${f.date}</td><td>${f.chargerId}</td><td style="white-space:normal;min-width:180px;">${f.detail}</td></tr>`;
   }
   document.getElementById('tblStFaults').innerHTML = fHtml + '</tbody>';
 }
