@@ -169,7 +169,7 @@
     <h1>신규 구축 공정 및 산출문서 관리</h1>
   </div>
   <div class="header-actions">
-    <span class="save-indicator" id="saveStatus">● 자동저장 활성</span>
+    <span class="save-indicator" id="saveStatus">● 연결 확인 중...</span>
     <button class="header-btn accent" onclick="openNewModal()">+ 신규 현장 등록</button>
     <button class="header-btn" onclick="openBulkModal()">엑셀 붙여넣기</button>
     <button class="header-btn" onclick="exportCSV()">현황(CSV)</button>
@@ -217,7 +217,7 @@
   <div class="drawer-body" id="drawerBody"></div>
   <div class="drawer-footer">
     <button class="danger" onclick="deleteCurrentSite()">이 현장 삭제</button>
-    <span style="font-size:11.5px; color:var(--muted);">* 기기 내 자동저장됨</span>
+    <span style="font-size:11.5px; color:var(--muted);">* 구글 드라이브 및 기기 내 자동저장됨</span>
   </div>
 </div>
 
@@ -264,6 +264,7 @@
 </div>
 
 <script>
+const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbw5HmliJWf5VtMGcIVWzLCS7KrZCc2kGjYC4tKu6Mz-rwnPc3W39mpdxu-r2eBBaJyWFA/exec";
 const REGIONS = ["서울","부산","대구","인천","광주","대전","울산","세종","경기","강원","충북","충남","전북","전남","경북","경남","제주"];
 const DB_NAME = "NHChargeInfraDB_v1", STORE_NAME = "sitesStore";
 let dbInstance = null, sites = [], currentSiteId = null;
@@ -341,27 +342,71 @@ function openDB() {
     req.onerror=()=>res(null);
   });
 }
+
 async function saveAllSites() {
-  const el=document.getElementById("saveStatus");
-  try { localStorage.setItem("nhcharge_backup_cache", JSON.stringify(sites)); } catch(e){}
-  if(dbInstance) {
-    const tx=dbInstance.transaction(STORE_NAME,"readwrite"), st=tx.objectStore(STORE_NAME);
-    st.clear(); sites.forEach(s=>st.put(s));
-    tx.oncomplete=()=>{ const n=new Date(); el.textContent=`● 자동저장 (${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')})`; };
+  const el = document.getElementById("saveStatus");
+  el.textContent = "● 구글 드라이브 저장 중...";
+
+  try { localStorage.setItem("nhcharge_backup_cache", JSON.stringify(sites)); } catch (e) {}
+  if (dbInstance) {
+    const tx = dbInstance.transaction(STORE_NAME, "readwrite"), st = tx.objectStore(STORE_NAME);
+    st.clear(); sites.forEach(s => st.put(s));
+  }
+
+  try {
+    const res = await fetch(GAS_WEBAPP_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(sites)
+    });
+    if (res.ok) {
+      const n = new Date();
+      el.textContent = `● 드라이브 저장완료 (${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')})`;
+    } else {
+      throw new Error("응답 오류");
+    }
+  } catch (err) {
+    el.textContent = "● 오프라인 저장 (드라이브 연결 실패)";
   }
 }
+
 async function loadAllSites() {
   await openDB();
-  return new Promise(res=>{
-    if(dbInstance) {
-      const req=dbInstance.transaction(STORE_NAME,"readonly").objectStore(STORE_NAME).getAll();
-      req.onsuccess=()=>res((req.result&&req.result.length ? req.result : getSampleSites()).map(normalizeSite));
-      req.onerror=()=>res(getSampleSites());
+  const el = document.getElementById("saveStatus");
+  el.textContent = "● 드라이브 불러오는 중...";
+
+  try {
+    const res = await fetch(GAS_WEBAPP_URL + "?t=" + Date.now());
+    if (res.ok) {
+      const cloudData = await res.json();
+      if (Array.isArray(cloudData) && cloudData.length > 0) {
+        const normalized = cloudData.map(normalizeSite);
+        try { localStorage.setItem("nhcharge_backup_cache", JSON.stringify(normalized)); } catch (e) {}
+        if (dbInstance) {
+          const tx = dbInstance.transaction(STORE_NAME, "readwrite"), st = tx.objectStore(STORE_NAME);
+          st.clear(); normalized.forEach(s => st.put(s));
+        }
+        el.textContent = "● 드라이브 동기화 활성";
+        return normalized;
+      }
+    }
+  } catch (err) {
+    console.warn("드라이브 불러오기 실패, 로컬 데이터 사용:", err);
+  }
+
+  el.textContent = "● 로컬 DB 활성 (드라이브 대기)";
+  return new Promise(res => {
+    if (dbInstance) {
+      const req = dbInstance.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).getAll();
+      req.onsuccess = () => res((req.result && req.result.length ? req.result : getSampleSites()).map(normalizeSite));
+      req.onerror = () => res(getSampleSites());
     } else {
-      const c=localStorage.getItem("nhcharge_backup_cache"); res((c?JSON.parse(c):getSampleSites()).map(normalizeSite));
+      const c = localStorage.getItem("nhcharge_backup_cache");
+      res((c ? JSON.parse(c) : getSampleSites()).map(normalizeSite));
     }
   });
 }
+
 function getSampleSites() {
   return [
     { id:"sample_1", isSample:true, type:"DIRECT", region:"강원", stationId:"NH260101", name:"동춘천농협 (예시)", coopName:"동춘천농협", address:"강원특별자치도 춘천시 동면 춘천순환로 123", officeCode:"110234", siteCode:"01", chargers:[{maker:"EVSIS",capacity:"100kW (급속)",count:1,chargerIds:"01"},{maker:"EVSIS",capacity:"30kW (중속)",count:2,chargerIds:"02, 03"}], openDate:"2027-02-28", contactName:"김담당", contactTitle:"과장", contactPhone:"010-1234-5678", kepcoNo:"04-1234-5678", note:"", savedDocs:{}, stages:buildInitialStages("DIRECT") }
