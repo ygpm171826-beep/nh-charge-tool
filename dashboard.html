@@ -60,6 +60,7 @@
     }
     .upload-btn.secondary { background: #334155; }
     .upload-btn.colab { background: #d97706; }
+    .upload-btn.export { background: #1d4ed8; }
     input[type="file"] { display: none; }
     #fileStatus { font-size: 12px; color: #cbd5e1; width: 100%; }
 
@@ -232,7 +233,7 @@
 <header>
   <div>
     <h1>NH Charge 운영·장애·농식품부 보고 대시보드</h1>
-    <div class="sub">요약 JSON 초고속 로딩 · 자사(NH) 자동 분리 · 연도별/인증수단별 추적</div>
+    <div class="sub">요약 JSON 초고속 로딩 · 자사(NH) 자동 분리 · 엑셀 보고서 다운로드</div>
   </div>
   <div class="upload-bar">
     <label class="upload-btn">
@@ -246,6 +247,9 @@
     <a class="upload-btn colab" href="https://colab.research.google.com/drive/13dAO12NNf3BetAYYxcsuETKzJwHmr_En" target="_blank" rel="noopener noreferrer">
       ③ 데이터 갱신 (코랩 열기)
     </a>
+    <button type="button" class="upload-btn export" id="btnExportExcel">
+      ④ 엑셀 다운로드 (.xlsx)
+    </button>
     <span id="fileStatus">요약 JSON 또는 엑셀 파일을 선택해 주세요</span>
   </div>
 </header>
@@ -550,6 +554,105 @@ document.getElementById('perfFile').addEventListener('change', async (e) => {
     document.getElementById('fileStatus').textContent = '읽기 실패';
   } finally {
     e.target.value = '';
+  }
+});
+
+// ④ 엑셀 다운로드 (익스포트)
+document.getElementById('btnExportExcel').addEventListener('click', () => {
+  if (!state.loaded) {
+    alert('먼저 ① 요약 JSON 또는 ② 엑셀 파일을 불러와 주세요.');
+    return;
+  }
+  try {
+    const wb = XLSX.utils.book_new();
+    const t = state.totals;
+    const abRate = t.count ? Number((t.abnormal / t.count * 100).toFixed(2)) : 0;
+
+    // 1. 종합요약 시트
+    const sumRows = [
+      ['구분', '항목', '값'],
+      ['기준일', '최신 거래일자', state.maxDate || '-'],
+      ['자사(NH)', '충전소 수(개소)', Object.keys(state.stations).length],
+      ['자사(NH)', '충전기 수(기)', Object.keys(state.chargers).length],
+      ['자사(NH)', '총 충전건수(건)', t.count],
+      ['자사(NH)', '총 충전량(kWh)', Number((t.kwh || 0).toFixed(1))],
+      ['자사(NH)', '총 충전요금(원)', Math.round(t.fee || 0)],
+      ['자사(NH)', '자사 결제금액(원)', Math.round(t.pay || 0)],
+      ['자사(NH)', '비정상 종료율(%)', abRate],
+      ['자사(NH)', '0kWh 종료 건수(건)', t.zeroKwh],
+      ['타사제외', '타사 충전건수(건)', t.extCount || 0],
+      ['타사제외', '타사 충전요금(원)', Math.round(t.extFee || 0)],
+      [],
+      ['월', '충전건수(건)', '충전량(kWh)', '충전요금(원)', '결제금액(원)']
+    ];
+    Object.keys(state.monthly).filter(m => m !== '미상').sort().forEach(m => {
+      const x = state.monthly[m];
+      sumRows.push([m, x.count, Number((x.kwh || 0).toFixed(1)), Math.round(x.fee || 0), Math.round(x.pay || 0)]);
+    });
+    sumRows.push([], ['회원구분', '이용건수(건)', '비중(%)']);
+    const mTotal = Object.values(state.member).reduce((a, b) => a + b, 0) || 1;
+    Object.keys(state.member).sort((k1, k2) => state.member[k2] - state.member[k1]).forEach(k => {
+      sumRows.push([k, state.member[k], Number((state.member[k] / mTotal * 100).toFixed(2))]);
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sumRows), '종합요약');
+
+    // 2. 충전소별실적 시트
+    const stRows = [['충전소명', '지역', '충전기수(기)', '최초충전일', '누적건수(건)', '충전량(kWh)', '충전요금(원)', '비정상종료율(%)', 'PowerLoss', 'EmergencyStop', 'Other', '0kWh건수']];
+    Object.values(state.stations).sort((a, b) => b.ALL.kwh - a.ALL.kwh).forEach(s => {
+      const a = s.ALL;
+      stRows.push([
+        s.name, s.region || '', (s.chargers || []).length,
+        (a.firstDate && a.firstDate !== '9999-99-99') ? a.firstDate : '',
+        a.count, Number((a.kwh || 0).toFixed(1)), Math.round(a.fee || 0),
+        a.count ? Number((a.abnormal / a.count * 100).toFixed(2)) : 0,
+        a.pl || 0, a.es || 0, a.other || 0, a.zero || 0
+      ]);
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(stRows), '충전소별실적');
+
+    // 3. 장애이상징후 시트
+    const fRows = [['[PowerLoss/EmergencyStop 2회 이상 경고 충전기]'], ['충전소', '충전기ID', '모델ID', '총건수', 'PowerLoss', 'EmergencyStop', 'Other', '0kWh']];
+    Object.values(state.chargers).filter(c => (c.pl + c.es) >= 2).sort((a, b) => (b.pl + b.es) - (a.pl + a.es)).forEach(c => {
+      fRows.push([c.station, c.id, c.model, c.count, c.pl, c.es, c.other, c.zero]);
+    });
+    fRows.push([], ['[모델ID별 충전종료사유 분포]'], ['모델ID', '충전기수', '총건수', '정상', 'Other', 'PowerLoss', 'EmergencyStop', '비정상률(%)']);
+    Object.values(state.models).sort((a, b) => b.count - a.count).forEach(m => {
+      const ab = m.other + m.pl + m.es;
+      fRows.push([m.model, m.chargerCount, m.count, m.normal, m.other, m.pl, m.es, m.count ? Number((ab / m.count * 100).toFixed(2)) : 0]);
+    });
+    fRows.push([], ['[결제 이상 및 0kWh 종료 건(최대 100건)]'], ['거래일자', '거래고유번호', '충전소', '충전기ID', '충전량(kWh)', '결제금액', '결제결과', '종료사유']);
+    state.issues.forEach(x => {
+      fRows.push([x.date, x.txId, x.station, x.chargerId, Number((x.kwh || 0).toFixed(1)), Math.round(x.pay || 0), x.payRes, x.reason]);
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(fRows), '장애이상징후');
+
+    // 4. 농식품부보고용 시트
+    const rb = state.reportByYear[selectedReportYear] || getEmptyRepBucket();
+    const yLabel = selectedReportYear === 'ALL' ? '전체누적' : `${selectedReportYear}년`;
+    const rRows = [[`보고대상 연도: ${yLabel}`], ['회원구분', '건수(건)', '건수비중(%)', '충전량(kWh)', '충전량비중(%)', '충전요금(원)', '평균단가(원/kWh)']];
+    Object.keys(rb.member).sort((k1, k2) => rb.member[k2].count - rb.member[k1].count).forEach(k => {
+      const info = rb.member[k];
+      rRows.push([
+        k, info.count, rb.count ? Number((info.count / rb.count * 100).toFixed(2)) : 0,
+        Number((info.kwh || 0).toFixed(1)), rb.kwh ? Number((info.kwh / rb.kwh * 100).toFixed(2)) : 0,
+        Math.round(info.fee || 0), info.kwh ? Number((info.fee / info.kwh).toFixed(1)) : 0
+      ]);
+    });
+    rRows.push([], ['지역(시·도)', '충전소(개소)', '충전기(기)', '건수(건)', '충전량(kWh)', '충전요금(원)']);
+    Object.entries(rb.regions).sort((a, b) => b[1].kwh - a[1].kwh).forEach(([rg, info]) => {
+      rRows.push([rg, info.stationCount, info.chargerCount, info.count, Number((info.kwh || 0).toFixed(1)), Math.round(info.fee || 0)]);
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rRows), '농식품부보고용');
+
+    // 5. 콜센터접수 시트
+    const csRows = [['접수일', '충전소', '충전기ID', '내용']];
+    state.csFaults.forEach(f => csRows.push([f.date || '', f.station || '', f.chargerId || '', f.detail || '']));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(csRows), '콜센터접수');
+
+    const dateTag = (state.maxDate || new Date().toISOString().slice(0, 10)).replace(/[^0-9]/g, '');
+    XLSX.writeFile(wb, `NH_Charge_요약보고서_${dateTag}.xlsx`);
+  } catch (err) {
+    alert('엑셀 파일 생성 중 오류가 발생했습니다: ' + err.message);
   }
 });
 
