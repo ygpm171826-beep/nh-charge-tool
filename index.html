@@ -2,589 +2,1126 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>NH Charge 신규 구축 공정 및 산출문서 관리</title>
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#0b6e4f" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NH Charge 운영·장애·농식품부 보고 대시보드</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
   <style>
     :root {
-      --nh-green: #0b6e4f;
-      --nh-green-dark: #074f38;
-      --nh-green-light: #e6f4ee;
-      --nh-amber: #b45309;
-      --nh-amber-light: #fef3c7;
-      --nh-blue: #1d4ed8;
-      --bg: #f1f5f9;
+      --bg: #f4f6f9;
       --card: #ffffff;
-      --line: #cbd5e1;
-      --line-soft: #e2e8f0;
-      --text: #0f172a;
-      --muted: #64748b;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #0f766e;
+      --primary-light: #f0fdfa;
       --danger: #dc2626;
+      --warn: #d97706;
+      --ok: #16a34a;
+      --border: #e5e7eb;
     }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
       background: var(--bg);
       color: var(--text);
-      font-size: 13.5px;
       line-height: 1.45;
     }
     header {
-      background: linear-gradient(135deg, var(--nh-green-dark), var(--nh-green));
+      background: #0f172a;
       color: #fff;
-      padding: 12px 16px;
+      padding: 14px 18px;
       display: flex;
       flex-wrap: wrap;
-      justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+      justify-content: space-between;
+      gap: 12px;
     }
-    .brand { display: flex; align-items: center; gap: 8px; }
-    .brand-badge {
-      background: #fff;
-      color: var(--nh-green-dark);
-      font-weight: 800;
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-size: 12px;
+    header h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    header .sub { font-size: 12px; color: #94a3b8; }
+    .upload-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
     }
-    header h1 { margin: 0; font-size: 16px; font-weight: 700; }
-    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    .save-indicator { font-size: 11.5px; color: #bbf7d0; font-weight: 600; margin-right: 4px; }
-    button, select, input, textarea { font-family: inherit; font-size: 13px; }
-    button {
-      cursor: pointer;
-      border: 1px solid var(--line);
-      background: #fff;
-      color: var(--text);
-      padding: 7px 12px;
-      border-radius: 7px;
-      font-weight: 600;
-    }
-    button.sm { padding: 5px 10px; font-size: 12px; }
-    button.primary { background: var(--nh-green); border-color: var(--nh-green); color: #fff; }
-    button.danger { background: #fee2e2; border-color: #fca5a5; color: var(--danger); }
-    .header-btn {
-      background: rgba(255, 255, 255, 0.16);
-      border: 1px solid rgba(255, 255, 255, 0.35);
+    .upload-btn {
+      background: var(--primary);
       color: #fff;
-      padding: 6px 11px;
-      font-size: 12.5px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-block;
     }
-    .header-btn.accent { background: #f59e0b; border-color: #d97706; color: #fff; }
-    .container { max-width: 1400px; margin: 0 auto; padding: 14px 16px 40px; }
-    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+    .upload-btn.secondary { background: #334155; }
+    input[type="file"] { display: none; }
+    #fileStatus { font-size: 12px; color: #cbd5e1; width: 100%; }
+
+    nav {
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      overflow-x: auto;
+      padding: 0 8px;
+      -webkit-overflow-scrolling: touch;
+    }
+    nav button {
+      border: none;
+      background: none;
+      padding: 14px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      white-space: nowrap;
+    }
+    nav button.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+
+    main { max-width: 1280px; margin: 0 auto; padding: 14px; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .empty-state {
+      background: var(--card);
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 48px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
     .kpi-card {
       background: var(--card);
-      border: 1px solid var(--line-soft);
+      border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 12px;
+      padding: 12px 14px;
     }
-    .kpi-card.highlight-green { border-left: 4px solid var(--nh-green); }
-    .kpi-card.highlight-amber { border-left: 4px solid var(--nh-amber); }
-    .kpi-title { font-size: 12px; color: var(--muted); font-weight: 600; }
-    .kpi-val { font-size: 20px; font-weight: 800; margin: 4px 0 2px; }
-    .kpi-sub { font-size: 11.5px; color: var(--muted); }
-    .toolbar {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 8px; background: var(--card); border: 1px solid var(--line-soft);
-      border-radius: 10px; padding: 10px 12px; margin-bottom: 12px;
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .kpi-value { font-size: 20px; font-weight: 700; color: var(--text); }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
     }
-    .tab-group, .search-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    select, input[type="text"], input[type="date"], input[type="number"], textarea {
-      border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; background: #fff; color: var(--text);
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 12px;
     }
-    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-    .section-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
-    .section-pill { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; font-weight: 700; background: var(--nh-amber-light); color: var(--nh-amber); }
-    .table-wrap { background: var(--card); border: 1px solid var(--line-soft); border-radius: 10px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    .main-table { width: 100%; border-collapse: collapse; min-width: 960px; }
-    .main-table th { background: #f8fafc; border-bottom: 1px solid var(--line); padding: 10px; text-align: left; font-size: 12px; color: #334155; white-space: nowrap; }
-    .main-table td { border-bottom: 1px solid var(--line-soft); padding: 9px 10px; vertical-align: middle; }
-    .main-table tbody tr { cursor: pointer; }
-    .main-table tbody tr:active { background: #e2e8f0; }
-    .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
-    .badge-direct { background: #e0f2fe; color: #0369a1; }
-    .badge-consign { background: #f3e8ff; color: #6b21a8; }
-    .charger-line { font-size: 12px; margin: 1px 0; }
-    .charger-id-tag { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 0 5px; border-radius: 4px; font-family: monospace; font-size: 11px; }
-    .prog-bar { width: 84px; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
-    .prog-fill { height: 100%; background: var(--nh-blue); }
-    .overlay { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); z-index: 90; }
-    .overlay.open { display: block; }
-    .drawer {
-      display: none; position: fixed; top: 0; right: 0; width: min(760px, 100vw); height: 100vh;
-      background: #fff; z-index: 100; flex-direction: column; box-shadow: -4px 0 20px rgba(0, 0, 0, 0.18);
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
     }
-    .drawer.open { display: flex; }
-    .drawer-header, .drawer-footer {
-      padding: 12px 16px; border-bottom: 1px solid var(--line-soft); display: flex;
-      justify-content: space-between; align-items: center; background: #f8fafc;
+    .chart-wrap { position: relative; height: 260px; width: 100%; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
     }
-    .drawer-footer { border-bottom: none; border-top: 1px solid var(--line-soft); }
-    .drawer-body { flex: 1; overflow-y: auto; padding: 14px 16px; }
-    .modal {
-      display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      width: min(680px, 94vw); max-height: 90vh; background: #fff; border-radius: 10px;
-      z-index: 110; flex-direction: column; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    th { background: #f8fafc; font-weight: 600; color: #374151; position: sticky; top: 0; }
+    td.num, th.num { text-align: right; }
+    .table-wrap { overflow-x: auto; max-height: 360px; -webkit-overflow-scrolling: touch; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
     }
-    .modal.open { display: flex; }
-    .modal-header, .modal-footer { padding: 12px 16px; border-bottom: 1px solid var(--line-soft); display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
-    .modal-footer { border-bottom: none; border-top: 1px solid var(--line-soft); justify-content: flex-end; gap: 6px; }
-    .modal-body { padding: 14px 16px; overflow-y: auto; }
-    .meta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-    .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    .meta-item, .form-field { display: flex; flex-direction: column; gap: 3px; }
-    .meta-item label, .form-field label { font-size: 11.5px; color: var(--muted); font-weight: 700; }
-    .span-2 { grid-column: span 2; }
-    .span-3 { grid-column: span 3; }
-    .form-field.full { grid-column: 1 / -1; }
-    .charger-section { background: #f8fafc; border: 1px solid var(--line-soft); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
-    .charger-section-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 6px; }
-    .charger-row-edit { display: grid; grid-template-columns: 1fr 1.2fr 65px 1.2fr auto; gap: 6px; margin-bottom: 6px; align-items: center; }
-    .stage-card { border: 1px solid var(--line-soft); border-radius: 8px; margin-bottom: 10px; overflow: hidden; }
-    .stage-head { background: #f8fafc; padding: 10px 12px; font-weight: 700; display: flex; justify-content: space-between; cursor: pointer; border-bottom: 1px solid var(--line-soft); }
-    .stage-body { padding: 8px 10px; }
-    .step-row { display: grid; grid-template-columns: 1.4fr 92px 135px 1fr; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line-soft); }
-    .step-row:last-child { border-bottom: none; }
-    .step-name.done .title-txt { text-decoration: line-through; color: var(--muted); }
-    @media (max-width: 768px) {
-      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-      .meta-grid, .form-grid, .step-row { grid-template-columns: 1fr; }
-      .span-2, .span-3 { grid-column: span 1; }
+    .badge.ok { background: #dcfce7; color: var(--ok); }
+    .badge.warn { background: #fef3c7; color: var(--warn); }
+    .badge.danger { background: #fee2e2; color: var(--danger); }
+
+    .station-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    select {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 14px;
+      background: #fff;
+      min-width: 240px;
+      flex: 1;
+      max-width: 400px;
+    }
+    .year-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .year-btn {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .year-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .clickable-row { cursor: pointer; }
+    .clickable-row:hover { background: var(--primary-light); }
+    .note {
+      font-size: 12px;
+      color: var(--muted);
+      background: #f8fafc;
+      border-left: 3px solid var(--primary);
+      padding: 8px 12px;
+      border-radius: 4px;
+      margin-bottom: 12px;
+    }
+    .ext-line {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: right;
+      margin-top: 6px;
+    }
+    .report-box {
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 13px;
+      color: #134e4a;
+      margin-bottom: 14px;
     }
   </style>
 </head>
 <body>
 
 <header>
-  <div class="brand">
-    <span class="brand-badge">NH Charge</span>
-    <h1>신규 구축 공정 및 산출문서 관리</h1>
+  <div>
+    <h1>NH Charge 운영·장애·농식품부 보고 대시보드</h1>
+    <div class="sub">자사(NH) 자동 분리 · 상업운전 개시일(최초충전일) · 연도별/인증수단별 추적</div>
   </div>
-  <div class="header-actions">
-    <span class="save-indicator" id="saveStatus">● 연결 확인 중...</span>
-    <button class="header-btn accent" onclick="openNewModal()">+ 신규 현장 등록</button>
-    <button class="header-btn" onclick="openBulkModal()">엑셀 붙여넣기</button>
-    <button class="header-btn" onclick="exportCSV()">현황(CSV)</button>
-    <button class="header-btn" onclick="exportJSON()">백업(.json)</button>
-    <button class="header-btn" onclick="document.getElementById('jsonFileInput').click()">복원</button>
-    <input type="file" id="jsonFileInput" accept=".json" style="display:none" onchange="importJSON(event)" />
+  <div class="upload-bar">
+    <label class="upload-btn">
+      ① 충전실적 업로드 (.xlsx)
+      <input type="file" id="perfFile" accept=".xlsx,.xls,.csv" />
+    </label>
+    <label class="upload-btn secondary">
+      ② 콜센터 장애접수 (선택)
+      <input type="file" id="faultFile" accept=".xlsx,.xls,.csv" />
+    </label>
+    <span id="fileStatus">파일을 선택해 주세요</span>
   </div>
 </header>
 
-<div class="container">
-  <div class="kpi-grid" id="kpiGrid"></div>
-  <div class="toolbar">
-    <div class="tab-group">
-      <select id="typeFilter" onchange="renderTables()">
-        <option value="ALL">사업구분: 전체</option>
-        <option value="DIRECT">직접사업</option>
-        <option value="CONSIGN">위탁사업(계통구매)</option>
-      </select>
-      <select id="regionFilter" onchange="renderTables()"><option value="ALL">지역: 전체</option></select>
-    </div>
-    <div class="search-group">
-      <input type="text" id="searchInput" placeholder="충전소ID, 충전소명, 농축협명, 담당자..." style="width:240px" oninput="renderTables()" />
-      <button class="danger sm" onclick="clearSampleData()">예시 비우기</button>
-    </div>
-  </div>
-  <div class="section-block">
-    <div class="section-header">
-      <div class="section-title"><span style="color:var(--nh-amber);">▲ 구축 진행 현장</span><span class="section-pill" id="buildingSectionCount">0개소</span></div>
-    </div>
-    <div class="table-wrap">
-      <table class="main-table">
-        <thead><tr><th>사업유형</th><th>지역</th><th>충전소ID</th><th>충전소명 / 농축협명 / 주소</th><th>사무소/사업장</th><th>충전기 구성 / ID</th><th>공정 진행률 / 현재 단계</th><th>개시 목표일</th><th>담당자 / 한전번호</th></tr></thead>
-        <tbody id="buildingTableBody"></tbody>
-      </table>
-    </div>
-  </div>
-</div>
+<nav>
+  <button class="active" data-tab="overview">1. 종합 대시보드</button>
+  <button data-tab="efficiency">2. 충전소 효율 분석</button>
+  <button data-tab="faults">3. 장애·이상 징후</button>
+  <button data-tab="cs">4. 콜센터 연계</button>
+  <button data-tab="station">5. 충전소별 상세 현황</button>
+  <button data-tab="report">6. 농식품부 보고용</button>
+</nav>
 
-<div class="overlay" id="overlay" onclick="closeAllPanels()"></div>
-<div class="drawer" id="detailDrawer">
-  <div class="drawer-header">
-    <div><div id="drawerBadges" style="margin-bottom:4px;"></div><h2 id="drawerTitle" style="margin:0; font-size:17px;"></h2></div>
-    <button onclick="closeAllPanels()">닫기 ✕</button>
+<main>
+  <div id="emptyState" class="empty-state">
+    <h3>상단 [① 충전실적 업로드] 버튼으로 실적 엑셀 파일을 선택해 주세요.</h3>
+    <p><code>NH</code>로 시작하지 않는 타사 충전기 이용 건은 통계에서 자동 제외되며, 모든 지표는 브라우저 안에서 가볍게 계산됩니다.</p>
   </div>
-  <div class="drawer-body" id="drawerBody"></div>
-  <div class="drawer-footer">
-    <button class="danger" onclick="deleteCurrentSite()">이 현장 삭제</button>
-    <span style="font-size:11.5px; color:var(--muted);">* 구글 드라이브 및 기기 내 자동저장됨</span>
-  </div>
-</div>
 
-<div class="modal" id="newModal">
-  <div class="modal-header"><span>신규 구축 현장 등록</span><button onclick="closeAllPanels()" style="border:none; background:none; font-size:16px;">✕</button></div>
-  <div class="modal-body">
-    <div class="form-grid">
-      <div class="form-field"><label>사업 구분 *</label><select id="fType"><option value="DIRECT">직접사업</option><option value="CONSIGN">위탁사업(계통구매)</option></select></div>
-      <div class="form-field"><label>지역 (시·도) *</label><select id="fRegion"></select></div>
-      <div class="form-field"><label>충전소ID</label><input type="text" id="fStationId" /></div>
-      <div class="form-field"><label>개시 목표일</label><input type="date" id="fOpenDate" /></div>
-      <div class="form-field"><label>충전소명 *</label><input type="text" id="fName" placeholder="예: 동춘천농협 본점" /></div>
-      <div class="form-field"><label>농축협명</label><input type="text" id="fCoopName" placeholder="예: 동춘천농협" /></div>
-      <div class="form-field full"><label>주소</label><input type="text" id="fAddress" /></div>
-      <div class="form-field"><label>사무소 / 사업장 코드</label><div style="display:flex; gap:6px;"><input type="text" id="fOfficeCode" placeholder="사무소" style="flex:1;" /><input type="text" id="fSiteCode" placeholder="사업장" style="flex:1;" /></div></div>
-      <div class="form-field"><label>한전 고객번호</label><input type="text" id="fKepcoNo" /></div>
-      <div class="form-field full">
-        <label>농협 담당자 (성명 / 직급 / 연락처)</label>
-        <div style="display:flex; gap:6px;">
-          <input type="text" id="fContactName" placeholder="성명" style="flex:1;" />
-          <input type="text" id="fContactTitle" placeholder="직급" style="flex:1;" />
-          <input type="text" id="fContactPhone" placeholder="연락처" style="flex:1.4;" />
-        </div>
+  <!-- 1. 종합 대시보드 -->
+  <section id="tab-overview" class="tab-pane">
+    <div class="kpi-grid" id="overviewKpis"></div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>월별 충전량(kWh) &amp; 건수 추이 (NH 자사)</h2>
+        <div class="chart-wrap"><canvas id="chartMonthly"></canvas></div>
       </div>
-      <div class="form-field full"><label>비고</label><input type="text" id="fNote" /></div>
-      <div class="form-field full">
-        <div class="charger-section" style="margin-bottom:0;">
-          <div class="charger-section-head"><span>충전기 구성</span><button type="button" class="primary sm" onclick="addNewModalChargerRow()">+ 규격 추가</button></div>
-          <div id="newChargersContainer"></div>
-        </div>
+      <div class="card">
+        <h2>시간대별 이용 피크 (12~17시 강조)</h2>
+        <div class="chart-wrap"><canvas id="chartHourly"></canvas></div>
       </div>
     </div>
-  </div>
-  <div class="modal-footer"><button onclick="closeAllPanels()">취소</button><button class="primary" onclick="createSite()">등록하기</button></div>
-</div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>거래분류 비중 (자사 결제 vs 타사 로밍)</h2>
+        <div class="chart-wrap"><canvas id="chartRoaming"></canvas></div>
+      </div>
+      <div class="card">
+        <h2>회원구분별 이용 비중</h2>
+        <div class="chart-wrap"><canvas id="chartMember"></canvas></div>
+      </div>
+    </div>
+    <div id="extMemo" class="ext-line"></div>
+  </section>
 
-<div class="modal" id="bulkModal">
-  <div class="modal-header"><span>엑셀 일괄 붙여넣기 등록</span><button onclick="closeAllPanels()" style="border:none; background:none; font-size:16px;">✕</button></div>
-  <div class="modal-body">
-    <p style="margin-top:0; font-size:12px;">열 순서(18열): <code>사업구분 | 지역 | 충전소ID | 충전소명 | 농축협명 | 주소 | 사무소코드 | 사업장코드 | 제조사 | 용량 | 기수 | 충전기ID | 목표일 | 담당자 성명 | 직급 | 연락처 | 한전고객번호 | 비고</code></p>
-    <textarea id="bulkTextarea" rows="8" style="width:100%; font-family:monospace; font-size:12px;"></textarea>
-  </div>
-  <div class="modal-footer"><button onclick="closeAllPanels()">취소</button><button class="primary" onclick="processBulkPaste()">일괄 등록</button></div>
-</div>
+  <!-- 2. 충전소 효율 분석 -->
+  <section id="tab-efficiency" class="tab-pane">
+    <div class="note">
+      <strong>4분면 해석 기준:</strong> 우상단(고이용·고장애) = <b>선제 예방정비 대상</b> /
+      좌상단(저이용·고장애) = <b>집중 원인 진단 대상</b> /
+      우하단 = 우수 운영 / 좌하단 = 이용 활성화 검토
+    </div>
+    <div class="card">
+      <h2>충전소 효율 vs 비정상 종료율 매트릭스 (NH 자사)</h2>
+      <div class="chart-wrap" style="height: 300px;"><canvas id="chartScatter"></canvas></div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>충전량 Top 10 충전소 (클릭 시 상세 이동)</h2>
+        <div class="table-wrap"><table id="tblTop10"></table></div>
+      </div>
+      <div class="card">
+        <h2>충전량 Bottom 10 충전소 (클릭 시 상세 이동)</h2>
+        <div class="table-wrap"><table id="tblBot10"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 장애·이상 징후 -->
+  <section id="tab-faults" class="tab-pane">
+    <div class="card">
+      <h2>⚠️ 자동 경고: PowerLoss / EmergencyStop 2회 이상 발생 충전기</h2>
+      <div class="table-wrap"><table id="tblAlerts"></table></div>
+    </div>
+    <div class="card">
+      <h2>모델ID별 충전종료사유 분포 (NH 자사)</h2>
+      <div class="table-wrap"><table id="tblModels"></table></div>
+    </div>
+    <div class="card">
+      <h2>결제 이상 및 0kWh 종료 건 (최대 100건 표시)</h2>
+      <div class="table-wrap"><table id="tblIssues"></table></div>
+    </div>
+  </section>
+
+  <!-- 4. 콜센터 연계 -->
+  <section id="tab-cs" class="tab-pane">
+    <div id="csNotice" class="note">
+      상단 <b>[② 콜센터 장애접수 (선택)]</b> 버튼으로 비밀번호 해제된 장애접수 엑셀 파일을 올리면, 충전소별 고장접수 건수와 최근 내역이 표시됩니다.
+    </div>
+    <div class="kpi-grid" id="csKpis"></div>
+    <div class="card">
+      <h2>콜센터 고장접수 다발 충전소 Top 15</h2>
+      <div class="table-wrap"><table id="tblCsStations"></table></div>
+    </div>
+  </section>
+
+  <!-- 5. 충전소별 상세 현황 -->
+  <section id="tab-station" class="tab-pane">
+    <div class="station-toolbar">
+      <label for="stationSelect"><strong>충전소:</strong></label>
+      <select id="stationSelect"></select>
+      <span id="stationBadge"></span>
+    </div>
+    <div class="station-toolbar">
+      <strong style="font-size:13px;">조회 연도:</strong>
+      <div class="year-btns" id="stationYearBtns"></div>
+    </div>
+    <div class="kpi-grid" id="stationKpis"></div>
+    <div class="card">
+      <h2>충전기(기별) 개별 비교 표 (최초 충전일 포함)</h2>
+      <div class="table-wrap"><table id="tblStationChargers"></table></div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2 id="stMonthlyTitle">월별 충전량(kWh) 추이 (1~12월)</h2>
+        <div class="chart-wrap"><canvas id="chartStMonthly"></canvas></div>
+      </div>
+      <div class="card">
+        <h2>시간대별 이용 분포</h2>
+        <div class="chart-wrap"><canvas id="chartStHourly"></canvas></div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>인증수단별 마지막 성공일 (카드리더기/RF 끊김 감지)</h2>
+        <div class="note" style="margin-bottom:8px;">
+          인증 실패 로그는 기록되지 않으므로, <b>QR은 정상인데 비회원/카드 인증만 며칠째 멈춘 경우</b> 단말기 이상을 의심합니다.
+        </div>
+        <div class="table-wrap"><table id="tblStAuth"></table></div>
+      </div>
+      <div class="card">
+        <h2>회원구분 비중</h2>
+        <div class="chart-wrap" style="height:240px;"><canvas id="chartStMember"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>연도별 비교 요약</h2>
+      <div class="table-wrap"><table id="tblStYears"></table></div>
+    </div>
+    <div class="card">
+      <h2>콜센터 최근 장애접수 내역</h2>
+      <div class="table-wrap" style="max-height:240px;"><table id="tblStFaults"></table></div>
+    </div>
+  </section>
+
+  <!-- 6. 농식품부 보고용 -->
+  <section id="tab-report" class="tab-pane">
+    <div class="station-toolbar">
+      <strong style="font-size:13px;">보고 대상 연도:</strong>
+      <div class="year-btns" id="reportYearBtns"></div>
+    </div>
+    <div id="reportSummaryText" class="report-box"></div>
+    <div class="kpi-grid" id="reportKpis"></div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>월별 조합원·준조합원 이용 비중 추이 (%)</h2>
+        <div class="chart-wrap"><canvas id="chartRepCoop"></canvas></div>
+      </div>
+      <div class="card">
+        <h2>회원구분별 평균 단가 비교 (원/kWh)</h2>
+        <div class="chart-wrap"><canvas id="chartRepPrice"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>회원구분별 상세 실적 (농식품부 제출용 표)</h2>
+      <div class="table-wrap"><table id="tblRepMember"></table></div>
+    </div>
+    <div class="card">
+      <h2>지역별(시·도별) 인프라 및 이용 실적</h2>
+      <div class="table-wrap"><table id="tblRepRegion"></table></div>
+    </div>
+    <div class="note">
+      * CO₂ 감축량 환산 기준: 내연기관 대비 전기차 충전량 1kWh당 약 <b>0.42kg CO₂</b> 절감 추정(소나무 1그루 연간 흡수량 약 6.6kg 기준) — 기관 제출 시 적용 계수를 최종 확인하세요.
+    </div>
+  </section>
+</main>
 
 <script>
-const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbw5HmliJWf5VtMGcIVWzLCS7KrZCc2kGjYC4tKu6Mz-rwnPc3W39mpdxu-r2eBBaJyWFA/exec";
-const REGIONS = ["서울","부산","대구","인천","광주","대전","울산","세종","경기","강원","충북","충남","전북","전남","경북","경남","제주"];
-const DB_NAME = "NHChargeInfraDB_v1", STORE_NAME = "sitesStore";
-let dbInstance = null, sites = [], currentSiteId = null;
-
-const ARCHIVE_TEMPLATES = {
-  DIRECT: [
-    { folder: "01.기획_수요조사", docs: [{ code: "1.1.1", title: "농협 전기차충전기 설치 지원사업 참여 신청서" }] },
-    { folder: "02.현장실사_설계", docs: [{ code: "1.2.1", title: "전기차충전기 설치 설계도서" }, { code: "1.2.2", title: "전기차충전기 설치 물량내역서" }] },
-    { folder: "03.브랜드사업 신청", docs: [] },
-    { folder: "04.시공_인허가", docs: [{ code: "1.4.1", title: "전기차 충전시설 설치 및 운영에 관한 협약" }, { code: "1.4.2", title: "전기사용신청서" }, { code: "1.4.3", title: "전기사용접수확인증" }, { code: "1.4.4", title: "전기자동차 충전시설 설치 신고서" }, { code: "1.4.5", title: "전기안전관리자 배치 신고서" }] },
-    { folder: "05.검사_개통", docs: [{ code: "1.5.1", title: "사용전검사 필증" }, { code: "1.5.2", title: "전기안전검사 필증" }, { code: "1.5.3", title: "전기차충전기 준공 설계도서" }] },
-    { folder: "06.유지보수_정산", docs: [] }
-  ],
-  CONSIGN: [
-    { folder: "01.기획_수요조사", docs: [{ code: "2.1.1", title: "전기차충전소 사업타당성 심사 자료" }, { code: "2.1.2", title: "전기차충전소 직접사업 승인 알림" }] },
-    { folder: "02.현장실사_설계", docs: [{ code: "2.2.1", title: "전기차충전기 계통구매-설치 현장 실사 보고서" }, { code: "2.2.2", title: "전기차충전기 계통구매 발주서" }, { code: "2.2.3", title: "전기차충전기 설치 설계도서" }] },
-    { folder: "03.시공_인허가", docs: [{ code: "2.3.1", title: "전기사용신청서" }, { code: "2.3.2", title: "전기사용접수확인증" }, { code: "2.3.3", title: "전기자동차 충전시설 설치 신고서" }] },
-    { folder: "04.검사_개통", docs: [{ code: "2.4.1", title: "사용전검사 필증" }, { code: "2.4.2", title: "전기안전검사 필증" }, { code: "2.4.3", title: "전기차충전기 준공 설계도서" }, { code: "2.4.4", title: "전기자동차 충전시설 위탁운영관리 계약서" }] },
-    { folder: "05.유지보수_사후관리", docs: [] }
-  ]
+const ABNORMAL_REASONS = new Set(['PowerLoss', 'EmergencyStop', 'Other']);
+const COOP_TYPES = new Set(['조합원', '준조합원']);
+const REGION_MAP = {
+  '11': '서울', '26': '부산', '27': '대구', '28': '인천', '29': '광주', '30': '대전', '31': '울산', '36': '세종',
+  '41': '경기', '42': '강원', '51': '강원', '43': '충북', '44': '충남', '45': '전북', '52': '전북',
+  '46': '전남', '47': '경북', '48': '경남', '50': '제주'
 };
 
-const PROCESS_TEMPLATES = {
-  DIRECT: [
-    { stage: "1. 기획 및 수요조사", steps: [{code:"1.1",name:"수요조사"},{code:"1.2",name:"브랜드사업 참여 방침"},{code:"1.3",name:"충전기 제조사 선정"},{code:"1.4",name:"심사 및 실시설계 업체 선정"}] },
-    { stage: "2. 현장 실사 및 설계", steps: [{code:"2.1",name:"현장실사 및 실시설계"},{code:"2.2",name:"현장 실사"}] },
-    { stage: "3. 브랜드사업 참여 신청", steps: [{code:"3.1",name:"브랜드사업 신청 및 선정"}] },
-    { stage: "4. 시공 및 인허가", steps: [{code:"4.1",name:"전기공사 업체 선정 입찰"},{code:"4.2",name:"전기사용신청"},{code:"4.3",name:"영업배상책임보험 가입"},{code:"4.4",name:"전기자동차 충전시설 설치 신고"},{code:"4.5",name:"전기공사 감리 선정 및 선임"},{code:"4.6",name:"전기안전관리자 선임"},{code:"4.7",name:"시공"}] },
-    { stage: "5. 검사 및 개통(상업운전 개시)", steps: [{code:"5.1",name:"전기충전기 설치 검사"},{code:"5.2",name:"전산 등록"},{code:"5.3",name:"시운전"},{code:"5.4",name:"상업운전 개시"}] },
-    { stage: "6. 유지보수 및 대금정산", steps: [{code:"6.1",name:"유지보수"},{code:"6.2",name:"대금정산"},{code:"6.3",name:"취득세 신고"}] }
-  ],
-  CONSIGN: [
-    { stage: "1. 기획 및 수요조사", steps: [{code:"1.1",name:"사업소개"},{code:"1.2",name:"사업타당성 심사"}] },
-    { stage: "2. 현장 실사 및 실시설계", steps: [{code:"2.1",name:"설치 준비"},{code:"2.2",name:"현장실사"},{code:"2.3",name:"발주서 작성 및 배포"}] },
-    { stage: "3. 시공 및 인허가", steps: [{code:"3.1",name:"전기사용신청"},{code:"3.2",name:"영업배상책임보험 가입"},{code:"3.3",name:"전기자동차 충전시설 설치 신고"},{code:"3.4",name:"전기공사 유의사항 전달"},{code:"3.5",name:"시공"}] },
-    { stage: "4. 검사 및 개통(상업운전 개시)", steps: [{code:"4.1",name:"전기차충전기 설치 검사"},{code:"4.2",name:"위탁운영 계약 체결"},{code:"4.3",name:"전산 등록"},{code:"4.4",name:"시운전"},{code:"4.5",name:"상업운전 개시"}] },
-    { stage: "5. 유지보수 및 사후관리", steps: [{code:"5.1",name:"계통구매 정산"},{code:"5.2",name:"행정처리"},{code:"5.3",name:"유지보수 및 위탁운영 정산"}] }
-  ]
+let charts = {};
+let selectedStationYear = 'ALL';
+let selectedReportYear = 'ALL';
+
+let state = {
+  loaded: false,
+  maxDate: '',
+  years: [],
+  monthly: {},
+  hourly: Array(24).fill(0),
+  roaming: {},
+  member: {},
+  stations: {},
+  chargers: {},
+  models: {},
+  issues: [],
+  totals: { count: 0, kwh: 0, fee: 0, pay: 0, abnormal: 0, zeroKwh: 0, months: 1, extCount: 0, extFee: 0 },
+  reportByYear: {},
+  csFaults: []
 };
 
-function getTodayStr() { return new Date().toISOString().slice(0,10); }
-function escapeHtml(s) { return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
-function sanitizeName(n) { return String(n||"미지정").replace(/[\\/:*?"<>|]/g,"_").replace(/\s+/g," ").trim(); }
-function getStdFileName(site, code, title, ext="pdf") { return `${code}_${sanitizeName(site.name)}_${title}.${ext}`; }
-function buildInitialStages(type) {
-  return (PROCESS_TEMPLATES[type]||PROCESS_TEMPLATES.DIRECT).map(st => ({
-    stage: st.stage,
-    steps: st.steps.map(sp => ({ code:sp.code, name:sp.name, status:"TODO", date:"", memo:"" }))
-  }));
-}
-function formatContactSummary(s) {
-  const nt = [s.contactName, s.contactTitle].filter(Boolean).join(" ").trim();
-  return [nt, s.contactPhone ? `(${s.contactPhone})` : ""].filter(Boolean).join(" ") || s.contact || "-";
-}
-function normalizeSite(s) {
-  if(!Array.isArray(s.chargers)||!s.chargers.length) s.chargers=[{maker:"",capacity:"",count:1,chargerIds:""}];
-  s.stationId=s.stationId||""; s.coopName=s.coopName||""; s.address=s.address||"";
-  s.contactName=s.contactName||""; s.contactTitle=s.contactTitle||""; s.contactPhone=s.contactPhone||"";
-  s.savedDocs = s.savedDocs && typeof s.savedDocs === "object" ? s.savedDocs : {};
-  return s;
-}
-function getSiteChargerCount(s) { return (s.chargers||[]).reduce((a,c)=>a+(Number(c.count)||0),0) || 1; }
-function calcProgress(site) {
-  let t=0,d=0,cur="준비중",found=false;
-  (site.stages||[]).forEach(st=>st.steps.forEach(sp=>{ if(sp.status==="NA") return; t++; if(sp.status==="DONE") d++; else if(!found){cur=`${sp.code} ${sp.name}`; found=true;} }));
-  const pct = t===0?100:Math.round((d/t)*100); if(pct===100) cur="전 공정 완료"; return {pct, currentStep:cur};
+function fmt(n) { return Math.round(n || 0).toLocaleString('ko-KR'); }
+function fmt1(n) { return Number(n || 0).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+function destroyChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+function daysBetween(d1, d2) {
+  if (!d1 || !d2 || d1 === '9999-99-99' || d2 === '0000-00-00') return null;
+  const t1 = new Date(d1 + 'T00:00:00'), t2 = new Date(d2 + 'T00:00:00');
+  return Math.max(0, Math.round((t2 - t1) / 86400000));
 }
 
-function openDB() {
-  return new Promise(res=>{
-    if(!window.indexedDB) return res(null);
-    const req=indexedDB.open(DB_NAME,1);
-    req.onupgradeneeded=e=>{ if(!e.target.result.objectStoreNames.contains(STORE_NAME)) e.target.result.createObjectStore(STORE_NAME,{keyPath:"id"}); };
-    req.onsuccess=e=>{ dbInstance=e.target.result; res(dbInstance); };
-    req.onerror=()=>res(null);
+document.querySelectorAll('nav button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
   });
-}
+});
 
-async function saveAllSites() {
-  const el = document.getElementById("saveStatus");
-  el.textContent = "● 구글 드라이브 저장 중...";
-
-  try { localStorage.setItem("nhcharge_backup_cache", JSON.stringify(sites)); } catch (e) {}
-  if (dbInstance) {
-    const tx = dbInstance.transaction(STORE_NAME, "readwrite"), st = tx.objectStore(STORE_NAME);
-    st.clear(); sites.forEach(s => st.put(s));
-  }
-
+document.getElementById('perfFile').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  document.getElementById('fileStatus').textContent = '파일 분석 중...';
   try {
-    const res = await fetch(GAS_WEBAPP_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(sites)
-    });
-    if (res.ok) {
-      const n = new Date();
-      el.textContent = `● 드라이브 저장완료 (${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')})`;
-    } else {
-      throw new Error("응답 오류");
-    }
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array' });
+    const sheetName = wb.SheetNames.includes('ag-grid') ? 'ag-grid' : wb.SheetNames[0];
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
+    processPerfData(rows);
+    document.getElementById('fileStatus').textContent =
+      `적재 완료: ${file.name} (자사 ${fmt(state.totals.count)}건 / 기준일 ${state.maxDate})`;
+    document.getElementById('emptyState').style.display = 'none';
+    document.querySelector('nav button[data-tab="overview"]').click();
+    renderAll();
   } catch (err) {
-    el.textContent = "● 오프라인 저장 (드라이브 연결 실패)";
+    alert('파일을 읽는 중 오류가 발생했습니다: ' + err.message);
+    document.getElementById('fileStatus').textContent = '읽기 실패';
   }
+});
+
+document.getElementById('faultFile').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array' });
+    const sheetName = wb.SheetNames.includes('고장접수용') ? '고장접수용' : wb.SheetNames[0];
+    const aoa = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' });
+    state.csFaults = [];
+    for (let i = 4; i < aoa.length; i++) {
+      const r = aoa[i];
+      if (!r || !r[7]) continue;
+      state.csFaults.push({
+        date: String(r[2] || '').slice(0, 10),
+        station: String(r[7] || '').trim(),
+        chargerId: String(r[8] || '').replace(/\n/g, ', ').trim(),
+        detail: String(r[16] || '').replace(/\n/g, ' ').trim()
+      });
+    }
+    document.getElementById('csNotice').innerHTML = `<b>콜센터 장애접수 연동 완료:</b> 총 ${fmt(state.csFaults.length)}건 적재됨.`;
+    renderCS();
+    if (state.loaded) renderStationDetail(document.getElementById('stationSelect').value);
+  } catch (err) {
+    alert('장애접수 파일 읽기 오류: ' + err.message);
+  }
+});
+
+function parseDateInfo(val) {
+  if (!val) return { ymd: '', ym: '미상', year: '미상', month: null, hour: null };
+  if (typeof val === 'number') {
+    const d = XLSX.SSF.parse_date_code(val);
+    if (!d) return { ymd: '', ym: '미상', year: '미상', month: null, hour: null };
+    const year = String(d.y);
+    const ym = `${year}-${String(d.m).padStart(2, '0')}`;
+    const ymd = `${ym}-${String(d.d).padStart(2, '0')}`;
+    return { ymd, ym, year, month: d.m, hour: d.H };
+  }
+  const s = String(val);
+  const m = s.match(/(\d{4})[-./](\d{2})[-./](\d{2})(?:[ T](\d{2}))?/);
+  if (m) {
+    const year = m[1];
+    const mo = parseInt(m[2], 10);
+    const ym = `${year}-${m[2]}`;
+    const ymd = `${ym}-${m[3]}`;
+    return { ymd, ym, year, month: mo, hour: m[4] !== undefined ? parseInt(m[4], 10) : null };
+  }
+  return { ymd: '', ym: '미상', year: '미상', month: null, hour: null };
 }
 
-async function loadAllSites() {
-  await openDB();
-  const el = document.getElementById("saveStatus");
-  el.textContent = "● 드라이브 불러오는 중...";
+function getEmptyYearBucket() {
+  return {
+    count: 0, kwh: 0, fee: 0, pay: 0, abnormal: 0, pl: 0, es: 0, other: 0, zero: 0,
+    firstDate: '9999-99-99',
+    monthlyKwh: Array(12).fill(0),
+    monthlyCnt: Array(12).fill(0),
+    hourly: Array(24).fill(0),
+    member: {},
+    auth: {},
+    chargers: {}
+  };
+}
 
-  try {
-    const res = await fetch(GAS_WEBAPP_URL + "?t=" + Date.now());
-    if (res.ok) {
-      const cloudData = await res.json();
-      if (Array.isArray(cloudData) && cloudData.length > 0) {
-        const normalized = cloudData.map(normalizeSite);
-        try { localStorage.setItem("nhcharge_backup_cache", JSON.stringify(normalized)); } catch (e) {}
-        if (dbInstance) {
-          const tx = dbInstance.transaction(STORE_NAME, "readwrite"), st = tx.objectStore(STORE_NAME);
-          st.clear(); normalized.forEach(s => st.put(s));
-        }
-        el.textContent = "● 드라이브 동기화 활성";
-        return normalized;
+function getEmptyRepBucket() {
+  return {
+    count: 0, kwh: 0, fee: 0, pay: 0,
+    stations: new Set(), chargers: new Set(),
+    member: {},
+    monthlyTotal: Array(12).fill(0),
+    monthlyCoop: Array(12).fill(0),
+    regions: {}
+  };
+}
+
+function addRepBucket(bucket, st, cid, region, mem, kwh, fee, pay, month) {
+  bucket.count++; bucket.kwh += kwh; bucket.fee += fee; bucket.pay += pay;
+  bucket.stations.add(st); bucket.chargers.add(cid);
+  if (!bucket.member[mem]) bucket.member[mem] = { count: 0, kwh: 0, fee: 0 };
+  bucket.member[mem].count++; bucket.member[mem].kwh += kwh; bucket.member[mem].fee += fee;
+  if (month && month >= 1 && month <= 12) {
+    bucket.monthlyTotal[month - 1]++;
+    if (COOP_TYPES.has(mem)) bucket.monthlyCoop[month - 1]++;
+  }
+  if (!bucket.regions[region]) bucket.regions[region] = { stations: new Set(), chargers: new Set(), count: 0, kwh: 0, fee: 0 };
+  const rg = bucket.regions[region];
+  rg.stations.add(st); rg.chargers.add(cid); rg.count++; rg.kwh += kwh; rg.fee += fee;
+}
+
+function addYearBucket(yb, cid, model, ymd, month, hour, reason, mem, auth, kwh, fee, pay, isAb) {
+  yb.count++; yb.kwh += kwh; yb.fee += fee; yb.pay += pay;
+  if (ymd && ymd < yb.firstDate) yb.firstDate = ymd;
+  if (isAb) yb.abnormal++;
+  if (reason === 'PowerLoss') yb.pl++;
+  if (reason === 'EmergencyStop') yb.es++;
+  if (reason === 'Other') yb.other++;
+  if (kwh === 0) yb.zero++;
+  if (month && month >= 1 && month <= 12) {
+    yb.monthlyKwh[month - 1] += kwh;
+    yb.monthlyCnt[month - 1]++;
+  }
+  if (hour !== null && hour >= 0 && hour < 24) yb.hourly[hour]++;
+  yb.member[mem] = (yb.member[mem] || 0) + 1;
+  if (!yb.auth[auth]) yb.auth[auth] = { count: 0, lastDate: '0000-00-00' };
+  yb.auth[auth].count++;
+  if (ymd && ymd > yb.auth[auth].lastDate) yb.auth[auth].lastDate = ymd;
+
+  if (!yb.chargers[cid]) {
+    yb.chargers[cid] = { id: cid, model, firstDate: ymd || '9999-99-99', count: 0, kwh: 0, normal: 0, other: 0, pl: 0, es: 0, zero: 0 };
+  }
+  const c = yb.chargers[cid];
+  if (ymd && ymd < c.firstDate) c.firstDate = ymd;
+  c.count++; c.kwh += kwh;
+  if (reason === 'Local' || reason === 'EVDisconnected') c.normal++;
+  else if (reason === 'Other') c.other++;
+  else if (reason === 'PowerLoss') c.pl++;
+  else if (reason === 'EmergencyStop') c.es++;
+  if (kwh === 0) c.zero++;
+}
+
+function processPerfData(rows) {
+  const yearSet = new Set();
+  const s = {
+    loaded: true,
+    maxDate: '0000-00-00',
+    years: [],
+    monthly: {},
+    hourly: Array(24).fill(0),
+    roaming: {},
+    member: {},
+    stations: {},
+    chargers: {},
+    models: {},
+    issues: [],
+    totals: { count: 0, kwh: 0, fee: 0, pay: 0, abnormal: 0, zeroKwh: 0, months: 1, extCount: 0, extFee: 0 },
+    reportByYear: { ALL: getEmptyRepBucket() },
+    csFaults: state.csFaults
+  };
+
+  for (const r of rows) {
+    const cid = String(r['충전기'] || '').trim();
+    const stId = String(r['충전소ID'] || '').trim();
+    const st = String(r['충전소'] || '미상').trim();
+    const model = String(r['모델ID'] || '미상').trim();
+    const kwh = Number(r['충전량(kWh)'] || 0);
+    const fee = Number(r['충전요금'] || 0);
+    const pay = Number(r['결제금액'] || 0);
+    const reason = String(r['충전종료사유'] || '미상').trim() || '미상';
+    const trade = String(r['거래분류'] || '미상').trim() || '미상';
+    const mem = String(r['회원구분'] || '미상').trim() || '미상';
+    const auth = String(r['인증구분'] || '미상').trim() || '미상';
+    const payRes = String(r['결제처리결과'] || '').trim();
+    const { ymd, ym, year, month, hour } = parseDateInfo(r['충전시작일시'] || r['거래일자']);
+
+    if (!cid.startsWith('NH')) {
+      s.totals.extCount++;
+      s.totals.extFee += fee;
+      continue;
+    }
+
+    if (ymd && ymd > s.maxDate) s.maxDate = ymd;
+    if (year !== '미상') yearSet.add(year);
+
+    const region = REGION_MAP[stId.slice(0, 2)] || '기타';
+    const isAb = ABNORMAL_REASONS.has(reason);
+
+    s.totals.count++; s.totals.kwh += kwh; s.totals.fee += fee; s.totals.pay += pay;
+    if (isAb) s.totals.abnormal++;
+    if (kwh === 0) s.totals.zeroKwh++;
+
+    if (!s.monthly[ym]) s.monthly[ym] = { count: 0, kwh: 0, fee: 0, pay: 0 };
+    s.monthly[ym].count++; s.monthly[ym].kwh += kwh; s.monthly[ym].fee += fee; s.monthly[ym].pay += pay;
+    if (hour !== null && hour >= 0 && hour < 24) s.hourly[hour]++;
+    s.roaming[trade] = (s.roaming[trade] || 0) + 1;
+    s.member[mem] = (s.member[mem] || 0) + 1;
+
+    addRepBucket(s.reportByYear.ALL, st, cid, region, mem, kwh, fee, pay, month);
+    if (year !== '미상') {
+      if (!s.reportByYear[year]) s.reportByYear[year] = getEmptyRepBucket();
+      addRepBucket(s.reportByYear[year], st, cid, region, mem, kwh, fee, pay, month);
+    }
+
+    if (!s.stations[st]) {
+      s.stations[st] = { name: st, region, chargers: new Set(), models: new Set(), ALL: getEmptyYearBucket(), byYear: {} };
+    }
+    const so = s.stations[st];
+    so.chargers.add(cid); so.models.add(model);
+    addYearBucket(so.ALL, cid, model, ymd, month, hour, reason, mem, auth, kwh, fee, pay, isAb);
+    if (year !== '미상') {
+      if (!so.byYear[year]) so.byYear[year] = getEmptyYearBucket();
+      addYearBucket(so.byYear[year], cid, model, ymd, month, hour, reason, mem, auth, kwh, fee, pay, isAb);
+    }
+
+    if (!s.chargers[cid]) {
+      s.chargers[cid] = { id: cid, station: st, model, count: 0, normal: 0, other: 0, pl: 0, es: 0, zero: 0 };
+    }
+    const co = s.chargers[cid];
+    co.count++;
+    if (reason === 'Local' || reason === 'EVDisconnected') co.normal++;
+    else if (reason === 'Other') co.other++;
+    else if (reason === 'PowerLoss') co.pl++;
+    else if (reason === 'EmergencyStop') co.es++;
+    if (kwh === 0) co.zero++;
+
+    if (!s.models[model]) s.models[model] = { model, chargers: new Set(), count: 0, normal: 0, other: 0, pl: 0, es: 0 };
+    const mo = s.models[model];
+    mo.chargers.add(cid); mo.count++;
+    if (reason === 'Local' || reason === 'EVDisconnected') mo.normal++;
+    else if (reason === 'Other') mo.other++;
+    else if (reason === 'PowerLoss') mo.pl++;
+    else if (reason === 'EmergencyStop') mo.es++;
+
+    if (kwh === 0 || ['실패', '실패(결제 완료)', '요청', '제외'].includes(payRes)) {
+      if (s.issues.length < 100) {
+        s.issues.push({ date: ymd, txId: String(r['거래고유번호'] || ''), station: st, chargerId: cid, kwh, pay, payRes: payRes || '-', reason });
       }
     }
-  } catch (err) {
-    console.warn("드라이브 불러오기 실패, 로컬 데이터 사용:", err);
   }
 
-  el.textContent = "● 로컬 DB 활성 (드라이브 대기)";
-  return new Promise(res => {
-    if (dbInstance) {
-      const req = dbInstance.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).getAll();
-      req.onsuccess = () => res((req.result && req.result.length ? req.result : getSampleSites()).map(normalizeSite));
-      req.onerror = () => res(getSampleSites());
-    } else {
-      const c = localStorage.getItem("nhcharge_backup_cache");
-      res((c ? JSON.parse(c) : getSampleSites()).map(normalizeSite));
+  s.years = Array.from(yearSet).sort();
+  s.totals.months = Math.max(1, Object.keys(s.monthly).filter(k => k !== '미상').length);
+  selectedStationYear = 'ALL';
+  selectedReportYear = s.years.length ? s.years[s.years.length - 1] : 'ALL';
+  state = s;
+}
+
+function renderAll() {
+  if (!state.loaded) return;
+  renderOverview();
+  renderEfficiency();
+  renderFaults();
+  renderCS();
+  populateStationSelect();
+  renderReportYearButtons();
+  renderReport();
+}
+
+function renderOverview() {
+  const t = state.totals;
+  const abRate = t.count ? (t.abnormal / t.count * 100) : 0;
+  document.getElementById('overviewKpis').innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">자사(NH) 충전건수</div><div class="kpi-value">${fmt(t.count)}건</div><div class="kpi-sub">${Object.keys(state.stations).length}개소 / ${Object.keys(state.chargers).length}기</div></div>
+    <div class="kpi-card"><div class="kpi-label">총 충전량</div><div class="kpi-value">${fmt1(t.kwh)} kWh</div><div class="kpi-sub">건당 평균 ${fmt1(t.count ? t.kwh / t.count : 0)} kWh</div></div>
+    <div class="kpi-card"><div class="kpi-label">총 충전요금 (매출)</div><div class="kpi-value">${fmt(t.fee)}원</div><div class="kpi-sub">자사 결제금액 ${fmt(t.pay)}원</div></div>
+    <div class="kpi-card"><div class="kpi-label">비정상 종료율</div><div class="kpi-value">${abRate.toFixed(1)}%</div><div class="kpi-sub">Other·PowerLoss·ES</div></div>
+    <div class="kpi-card"><div class="kpi-label">0kWh 종료 건수</div><div class="kpi-value">${fmt(t.zeroKwh)}건</div><div class="kpi-sub">즉시 종료/오류 의심</div></div>
+  `;
+  document.getElementById('extMemo').textContent =
+    `* 타사 충전기 이용 내역(NH 미시작): ${fmt(t.extCount)}건 (${fmt(t.extFee)}원) — 자사 통계에서 자동 제외됨`;
+
+  const months = Object.keys(state.monthly).filter(m => m !== '미상').sort();
+  destroyChart('chartMonthly');
+  charts.chartMonthly = new Chart(document.getElementById('chartMonthly'), {
+    data: {
+      labels: months,
+      datasets: [
+        { type: 'bar', label: '충전량(kWh)', data: months.map(m => state.monthly[m].kwh), backgroundColor: 'rgba(15,118,110,0.75)', yAxisID: 'y' },
+        { type: 'line', label: '충전건수', data: months.map(m => state.monthly[m].count), borderColor: '#f59e0b', backgroundColor: '#f59e0b', tension: 0.3, yAxisID: 'y1' }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        y: { position: 'left', title: { display: true, text: 'kWh' } },
+        y1: { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: '건수' } }
+      }
+    }
+  });
+
+  destroyChart('chartHourly');
+  charts.chartHourly = new Chart(document.getElementById('chartHourly'), {
+    type: 'bar',
+    data: {
+      labels: Array.from({ length: 24 }, (_, i) => `${i}시`),
+      datasets: [{ label: '충전 시작 건수', data: state.hourly, backgroundColor: state.hourly.map((_, i) => (i >= 12 && i <= 17) ? '#dc2626' : '#64748b') }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+  });
+
+  destroyChart('chartRoaming');
+  const rKeys = Object.keys(state.roaming);
+  charts.chartRoaming = new Chart(document.getElementById('chartRoaming'), {
+    type: 'doughnut',
+    data: { labels: rKeys, datasets: [{ data: rKeys.map(k => state.roaming[k]), backgroundColor: ['#0f766e', '#3b82f6', '#94a3b8'] }] },
+    options: { responsive: true, maintainAspectRatio: false }
+  });
+
+  destroyChart('chartMember');
+  const mKeys = Object.keys(state.member).sort((k1, k2) => state.member[k2] - state.member[k1]);
+  const mVals = mKeys.map(k => state.member[k]);
+  const mTotal = mVals.reduce((a, b) => a + b, 0) || 1;
+  charts.chartMember = new Chart(document.getElementById('chartMember'), {
+    type: 'bar',
+    data: { labels: mKeys, datasets: [{ label: '건수', data: mVals, backgroundColor: '#0284c7' }] },
+    plugins: [ChartDataLabels],
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      layout: { padding: { top: 22 } },
+      plugins: {
+        legend: { display: false },
+        datalabels: {
+          anchor: 'end', align: 'top', color: '#1f2937',
+          font: { size: 11, weight: 'bold' },
+          formatter: (val) => `${((val / mTotal) * 100).toFixed(1)}%(${val.toLocaleString('ko-KR')})`
+        }
+      },
+      scales: { y: { beginAtZero: true } }
     }
   });
 }
 
-function getSampleSites() {
-  return [
-    { id:"sample_1", isSample:true, type:"DIRECT", region:"강원", stationId:"NH260101", name:"동춘천농협 (예시)", coopName:"동춘천농협", address:"강원특별자치도 춘천시 동면 춘천순환로 123", officeCode:"110234", siteCode:"01", chargers:[{maker:"EVSIS",capacity:"100kW (급속)",count:1,chargerIds:"01"},{maker:"EVSIS",capacity:"30kW (중속)",count:2,chargerIds:"02, 03"}], openDate:"2027-02-28", contactName:"김담당", contactTitle:"과장", contactPhone:"010-1234-5678", kepcoNo:"04-1234-5678", note:"", savedDocs:{}, stages:buildInitialStages("DIRECT") }
-  ];
+function renderEfficiency() {
+  const list = Object.values(state.stations).map(s => {
+    const chCount = s.chargers.size || 1;
+    const all = s.ALL;
+    return {
+      name: s.name, chCount, count: all.count, kwh: all.kwh, fee: all.fee,
+      kwhPerChMonth: all.kwh / chCount / state.totals.months,
+      abRate: all.count ? (all.abnormal / all.count * 100) : 0
+    };
+  });
+
+  destroyChart('chartScatter');
+  charts.chartScatter = new Chart(document.getElementById('chartScatter'), {
+    type: 'scatter',
+    data: {
+      datasets: [{
+        label: '충전소',
+        data: list.map(d => ({ x: d.kwhPerChMonth, y: d.abRate, name: d.name })),
+        backgroundColor: list.map(d => d.abRate >= 15 ? '#dc2626' : (d.kwhPerChMonth >= 3000 ? '#0f766e' : '#64748b')),
+        pointRadius: 7
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { tooltip: { callbacks: { label: ctx => `${ctx.raw.name}: 월평균 ${fmt1(ctx.raw.x)} kWh / 비정상 ${ctx.raw.y.toFixed(1)}%` } } },
+      scales: {
+        x: { title: { display: true, text: '충전기당 월평균 충전량 (kWh)' } },
+        y: { title: { display: true, text: '비정상 종료율 (%)' }, beginAtZero: true }
+      }
+    }
+  });
+
+  const sorted = [...list].sort((a, b) => b.kwh - a.kwh);
+  renderStationTable('tblTop10', sorted.slice(0, 10));
+  renderStationTable('tblBot10', [...sorted].reverse().slice(0, 10));
 }
 
-function triggerStageDocSave(code, title) {
-  const s = sites.find(x => x.id === currentSiteId);
-  if (!s) return;
-  const input = document.createElement("input");
-  input.type = "file";
-  input.onchange = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const ext = file.name.includes(".") ? file.name.split(".").pop() : "pdf";
-    const stdName = getStdFileName(s, code, title, ext);
-    const url = URL.createObjectURL(file);
-    const a = document.createElement("a");
-    a.href = url; a.download = stdName; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    s.savedDocs[code] = { fileName: stdName, savedAt: getTodayStr() };
-    saveAllSites(); openDetailDrawer(currentSiteId);
-  };
-  input.click();
-}
-function copyText(txt, label) { navigator.clipboard.writeText(txt).then(()=>alert(`${label} 복사 완료:\n${txt}`)); }
-
-function renderKPIs() {
-  const totC = sites.reduce((a,s)=>a+getSiteChargerCount(s),0);
-  const directCnt = sites.filter(s=>s.type==="DIRECT").length;
-  const consignCnt = sites.filter(s=>s.type==="CONSIGN").length;
-  const doneCnt = sites.filter(s=>calcProgress(s).pct===100).length;
-  const avgP = sites.length ? Math.round(sites.reduce((a,s)=>a+calcProgress(s).pct,0)/sites.length) : 0;
-  document.getElementById("kpiGrid").innerHTML=`
-    <div class="kpi-card highlight-amber"><div class="kpi-title">전체 구축 현장 / 기수</div><div class="kpi-val" style="color:var(--nh-amber);">${sites.length}개소 (${totC}기)</div><div class="kpi-sub">직접 ${directCnt} · 위탁 ${consignCnt}</div></div>
-    <div class="kpi-card"><div class="kpi-title">평균 공정률</div><div class="kpi-val" style="color:var(--nh-blue);">${avgP}%</div><div class="kpi-sub">전체 현장 기준</div></div>
-    <div class="kpi-card highlight-green"><div class="kpi-title">전 공정 완료</div><div class="kpi-val" style="color:var(--nh-green);">${doneCnt}개소</div><div class="kpi-sub">진행중 ${sites.length - doneCnt}개소</div></div>
-    <div class="kpi-card"><div class="kpi-title">유형 비중</div><div class="kpi-val">${directCnt} : ${consignCnt}</div><div class="kpi-sub">직접 : 위탁</div></div>`;
-}
-function populateRegionDropdowns() {
-  document.getElementById("regionFilter").innerHTML=`<option value="ALL">지역: 전체</option>`+REGIONS.map(r=>`<option value="${r}">${r}</option>`).join("");
-  document.getElementById("fRegion").innerHTML=`<option value="">-- 선택 --</option>`+REGIONS.map(r=>`<option value="${r}">${r}</option>`).join("");
-}
-function matchesCommonFilters(s) {
-  const tf=document.getElementById("typeFilter").value, rf=document.getElementById("regionFilter").value, q=document.getElementById("searchInput").value.trim().toLowerCase();
-  if(tf!=="ALL"&&s.type!==tf) return false; if(rf!=="ALL"&&s.region!==rf) return false;
-  if(q) {
-    const h=`${s.region} ${s.stationId} ${s.name} ${s.coopName} ${s.address} ${s.contactName} ${s.contactTitle} ${s.contactPhone} ${s.kepcoNo}`.toLowerCase();
-    if(!h.includes(q)) return false;
+function renderStationTable(elId, rows) {
+  let html = `<thead><tr><th>충전소</th><th class="num">기수</th><th class="num">건수</th><th class="num">충전량(kWh)</th><th class="num">충전요금</th><th class="num">비정상률</th></tr></thead><tbody>`;
+  for (const r of rows) {
+    html += `<tr class="clickable-row" onclick="jumpToStation('${r.name.replace(/'/g, "\\'")}')">
+      <td>${r.name}</td><td class="num">${r.chCount}기</td><td class="num">${fmt(r.count)}</td>
+      <td class="num">${fmt1(r.kwh)}</td><td class="num">${fmt(r.fee)}</td><td class="num">${r.abRate.toFixed(1)}%</td>
+    </tr>`;
   }
-  return true;
-}
-function renderChargerCells(s){ return (s.chargers||[]).map(c=>`<div class="charger-line">${escapeHtml(c.maker||'-')} · <strong>${escapeHtml(c.capacity||'-')}</strong> (${c.count||1}기) ${c.chargerIds?`<span class="charger-id-tag">ID:${escapeHtml(c.chargerIds)}</span>`:''}</div>`).join(""); }
-function renderTables() {
-  renderKPIs();
-  const bl=sites.filter(s=>matchesCommonFilters(s));
-  document.getElementById("buildingSectionCount").textContent=`${bl.length}개소 (${bl.reduce((a,s)=>a+getSiteChargerCount(s),0)}기)`;
-  document.getElementById("buildingTableBody").innerHTML=bl.length?bl.map(s=>{
-    const {pct,currentStep}=calcProgress(s);
-    return `<tr onclick="openDetailDrawer('${s.id}')"><td><span class="badge ${s.type==='DIRECT'?'badge-direct':'badge-consign'}">${s.type==='DIRECT'?'직접':'위탁'}</span></td><td><strong>${escapeHtml(s.region||'-')}</strong></td><td style="font-family:monospace;">${escapeHtml(s.stationId||'-')}</td><td><strong>${escapeHtml(s.name)}</strong>${s.coopName?` <span style="font-size:11px;color:#475569;">(${escapeHtml(s.coopName)})</span>`:''}<div style="font-size:11px;color:var(--muted);">${escapeHtml(s.address||'')}</div></td><td>${escapeHtml(s.officeCode||'-')}/${escapeHtml(s.siteCode||'-')}</td><td>${renderChargerCells(s)}</td><td><div class="prog-bar"><div class="prog-fill" style="width:${pct}%"></div></div><strong>${pct}%</strong> <span style="font-size:11px;color:var(--muted);">(${escapeHtml(currentStep)})</span></td><td>${escapeHtml(s.openDate||'-')}</td><td style="font-size:12px;">${escapeHtml(formatContactSummary(s))}<div style="color:var(--muted);font-size:11px;">${s.kepcoNo?'한전:'+escapeHtml(s.kepcoNo):''}</div></td></tr>`;
-  }).join(""):`<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--muted);">등록된 구축 현장이 없습니다.</td></tr>`;
+  document.getElementById(elId).innerHTML = html + '</tbody>';
 }
 
-function openDetailDrawer(id) {
-  currentSiteId=id; const s=sites.find(x=>x.id===id); if(!s) return; normalizeSite(s);
-  document.getElementById("drawerTitle").textContent=`${s.name} ${s.stationId?'['+s.stationId+']':''}`;
-  document.getElementById("drawerBadges").innerHTML=`<span class="badge ${s.type==='DIRECT'?'badge-direct':'badge-consign'}">${s.type==='DIRECT'?'직접사업':'위탁사업'}</span>`;
-  const rOpt=`<option value="">--선택--</option>`+REGIONS.map(r=>`<option value="${r}" ${s.region===r?'selected':''}>${r}</option>`).join("");
-  const archiveTmpl = ARCHIVE_TEMPLATES[s.type] || [];
-  let html=`
-    <div class="meta-grid">
-      <div class="meta-item"><label>사업구분</label><select onchange="changeSiteType(this.value)"><option value="DIRECT" ${s.type==='DIRECT'?'selected':''}>직접사업</option><option value="CONSIGN" ${s.type==='CONSIGN'?'selected':''}>위탁사업</option></select></div>
-      <div class="meta-item"><label>지역</label><select onchange="updateSiteMeta('region',this.value)">${rOpt}</select></div>
-      <div class="meta-item"><label>충전소ID</label><input type="text" value="${escapeHtml(s.stationId)}" onchange="updateSiteMeta('stationId',this.value)"/></div>
-      <div class="meta-item"><label>충전소명</label><input type="text" value="${escapeHtml(s.name)}" onchange="updateSiteMeta('name',this.value)"/></div>
-      <div class="meta-item"><label>농축협명</label><input type="text" value="${escapeHtml(s.coopName)}" onchange="updateSiteMeta('coopName',this.value)"/></div>
-      <div class="meta-item"><label>개시 목표일</label><input type="date" value="${escapeHtml(s.openDate)}" onchange="updateSiteMeta('openDate',this.value)"/></div>
-      <div class="meta-item span-3"><label>주소</label><input type="text" value="${escapeHtml(s.address)}" onchange="updateSiteMeta('address',this.value)"/></div>
-      <div class="meta-item"><label>사무소 코드</label><input type="text" value="${escapeHtml(s.officeCode)}" onchange="updateSiteMeta('officeCode',this.value)"/></div>
-      <div class="meta-item"><label>사업장 코드</label><input type="text" value="${escapeHtml(s.siteCode)}" onchange="updateSiteMeta('siteCode',this.value)"/></div>
-      <div class="meta-item"><label>한전 고객번호</label><input type="text" value="${escapeHtml(s.kepcoNo)}" onchange="updateSiteMeta('kepcoNo',this.value)"/></div>
-      <div class="meta-item"><label>담당자 성명</label><input type="text" value="${escapeHtml(s.contactName)}" onchange="updateSiteMeta('contactName',this.value)"/></div>
-      <div class="meta-item"><label>담당자 직급</label><input type="text" value="${escapeHtml(s.contactTitle)}" onchange="updateSiteMeta('contactTitle',this.value)"/></div>
-      <div class="meta-item"><label>담당자 연락처</label><input type="text" value="${escapeHtml(s.contactPhone)}" onchange="updateSiteMeta('contactPhone',this.value)"/></div>
-      <div class="meta-item span-3"><label>비고</label><input type="text" value="${escapeHtml(s.note)}" onchange="updateSiteMeta('note',this.value)"/></div>
-    </div>
-    <div class="charger-section">
-      <div class="charger-section-head"><span>충전기 구성 (${getSiteChargerCount(s)}기)</span><button type="button" class="primary sm" onclick="addDetailChargerRow()">+ 규격 추가</button></div>
-      ${s.chargers.map((c,i)=>`<div class="charger-row-edit"><input type="text" value="${escapeHtml(c.maker)}" placeholder="제조사" onchange="updateDetailCharger(${i},'maker',this.value)"/><input type="text" value="${escapeHtml(c.capacity)}" placeholder="용량" onchange="updateDetailCharger(${i},'capacity',this.value)"/><input type="number" min="1" value="${c.count||1}" onchange="updateDetailCharger(${i},'count',Number(this.value))"/><input type="text" value="${escapeHtml(c.chargerIds)}" placeholder="충전기ID" onchange="updateDetailCharger(${i},'chargerIds',this.value)"/><button type="button" class="danger sm" onclick="removeDetailCharger(${i})">✕</button></div>`).join("")}
-    </div>`;
+function jumpToStation(name) {
+  document.querySelector('nav button[data-tab="station"]').click();
+  document.getElementById('stationSelect').value = name;
+  renderStationDetail(name);
+}
 
-  (s.stages||[]).forEach((st,si)=>{
-    const stageDocs = (archiveTmpl[si] && archiveTmpl[si].docs) ? archiveTmpl[si].docs : [];
-    const docsHTML = stageDocs.length
-      ? `<div style="margin-top:8px;padding:8px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;">
-          <div style="font-size:11.5px;font-weight:700;margin-bottom:6px;">📎 산출문서 표준명 저장 (${escapeHtml(archiveTmpl[si].folder)})</div>
-          <div style="display:flex;flex-direction:column;gap:6px;">
-            ${stageDocs.map(d => {
-              const saved = s.savedDocs[d.code];
-              const escTitle = d.title.replace(/'/g,"\\'");
-              const stdName = getStdFileName(s, d.code, d.title, "pdf").replace(/'/g,"\\'");
-              return `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;font-size:12px;">
-                <span><strong>${escapeHtml(d.code)}</strong> ${escapeHtml(d.title)}${saved?` <span style="color:#166534;font-weight:700;">(✓ ${escapeHtml(saved.savedAt)})</span>`:''}</span>
-                <div style="display:flex;gap:4px;">
-                  <button type="button" class="sm" onclick="copyText('${stdName}','파일명')">이름복사</button>
-                  <button type="button" class="${saved?'sm':'primary sm'}" onclick="triggerStageDocSave('${d.code}','${escTitle}')">저장하기</button>
-                </div>
-              </div>`;
-            }).join("")}
-          </div>
-        </div>` : '';
-    html+=`<div class="stage-card"><div class="stage-head" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'"><span>${escapeHtml(st.stage)}</span><span>▾</span></div><div class="stage-body">
-      ${st.steps.map((sp,pi)=>`<div class="step-row">
-        <div class="step-name ${sp.status==='DONE'?'done':''}"><span class="title-txt">${escapeHtml(sp.code)} ${escapeHtml(sp.name)}</span></div>
-        <select onchange="updateStep(${si},${pi},'status',this.value)"><option value="TODO" ${sp.status==='TODO'?'selected':''}>대기</option><option value="DOING" ${sp.status==='DOING'?'selected':''}>진행중</option><option value="DONE" ${sp.status==='DONE'?'selected':''}>완료</option><option value="NA" ${sp.status==='NA'?'selected':''}>해당없음</option></select>
-        <input type="date" value="${escapeHtml(sp.date||'')}" onchange="updateStep(${si},${pi},'date',this.value)"/>
-        <input type="text" placeholder="메모" value="${escapeHtml(sp.memo||'')}" onchange="updateStep(${si},${pi},'memo',this.value)"/>
-      </div>`).join("")}${docsHTML}
-    </div></div>`;
+function renderFaults() {
+  const alerts = Object.values(state.chargers).filter(c => (c.pl + c.es) >= 2).sort((a, b) => (b.pl + b.es) - (a.pl + a.es));
+  let aHtml = `<thead><tr><th>충전소</th><th>충전기 ID</th><th>모델ID</th><th class="num">건수</th><th class="num">PowerLoss</th><th class="num">EmergencyStop</th><th class="num">Other</th></tr></thead><tbody>`;
+  if (!alerts.length) aHtml += `<tr><td colspan="7">경고 대상 충전기가 없습니다.</td></tr>`;
+  for (const c of alerts) {
+    aHtml += `<tr class="clickable-row" onclick="jumpToStation('${c.station.replace(/'/g, "\\'")}')">
+      <td>${c.station}</td><td>${c.id}</td><td>${c.model}</td><td class="num">${fmt(c.count)}</td>
+      <td class="num" style="color:${c.pl ? '#dc2626' : 'inherit'};font-weight:700">${c.pl}</td>
+      <td class="num" style="color:${c.es ? '#dc2626' : 'inherit'};font-weight:700">${c.es}</td>
+      <td class="num">${c.other}</td>
+    </tr>`;
+  }
+  document.getElementById('tblAlerts').innerHTML = aHtml + '</tbody>';
+
+  const models = Object.values(state.models).sort((a, b) => b.count - a.count);
+  let mHtml = `<thead><tr><th>모델ID</th><th class="num">충전기수</th><th class="num">총건수</th><th class="num">정상</th><th class="num">Other</th><th class="num">PowerLoss</th><th class="num">EmergencyStop</th><th class="num">비정상률</th></tr></thead><tbody>`;
+  for (const m of models) {
+    const ab = m.other + m.pl + m.es;
+    mHtml += `<tr><td>${m.model}</td><td class="num">${m.chargers.size}</td><td class="num">${fmt(m.count)}</td>
+      <td class="num">${fmt(m.normal)}</td><td class="num">${fmt(m.other)}</td><td class="num">${fmt(m.pl)}</td>
+      <td class="num">${fmt(m.es)}</td><td class="num">${m.count ? (ab / m.count * 100).toFixed(2) : 0}%</td></tr>`;
+  }
+  document.getElementById('tblModels').innerHTML = mHtml + '</tbody>';
+
+  let iHtml = `<thead><tr><th>거래일자</th><th>거래고유번호</th><th>충전소</th><th>충전기</th><th class="num">충전량</th><th class="num">결제금액</th><th>결제결과</th><th>종료사유</th></tr></thead><tbody>`;
+  for (const x of state.issues) {
+    iHtml += `<tr><td>${x.date}</td><td>${x.txId}</td><td>${x.station}</td><td>${x.chargerId}</td>
+      <td class="num">${fmt1(x.kwh)}</td><td class="num">${fmt(x.pay)}</td><td>${x.payRes}</td><td>${x.reason}</td></tr>`;
+  }
+  document.getElementById('tblIssues').innerHTML = iHtml + '</tbody>';
+}
+
+function renderCS() {
+  const counts = {};
+  for (const f of state.csFaults) counts[f.station] = (counts[f.station] || 0) + 1;
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 15);
+  document.getElementById('csKpis').innerHTML = state.csFaults.length ? `
+    <div class="kpi-card"><div class="kpi-label">총 고장접수 건수</div><div class="kpi-value">${fmt(state.csFaults.length)}건</div></div>
+    <div class="kpi-card"><div class="kpi-label">접수 발생 충전소</div><div class="kpi-value">${fmt(Object.keys(counts).length)}곳</div></div>
+  ` : '';
+  let html = `<thead><tr><th>충전소명</th><th class="num">고장접수 건수</th></tr></thead><tbody>`;
+  if (!top.length) html += `<tr><td colspan="2">연동된 콜센터 장애접수 데이터가 없습니다.</td></tr>`;
+  for (const [st, cnt] of top) html += `<tr><td>${st}</td><td class="num">${cnt}건</td></tr>`;
+  document.getElementById('tblCsStations').innerHTML = html + '</tbody>';
+}
+
+function populateStationSelect() {
+  const sel = document.getElementById('stationSelect');
+  const names = Object.keys(state.stations).sort((a, b) => state.stations[b].ALL.kwh - state.stations[a].ALL.kwh);
+  sel.innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join('');
+  sel.onchange = () => renderStationDetail(sel.value);
+  if (names.length) renderStationDetail(names[0]);
+}
+
+function renderStationYearButtons(name) {
+  const wrap = document.getElementById('stationYearBtns');
+  const btns = ['ALL', ...state.years];
+  wrap.innerHTML = btns.map(y => {
+    const label = y === 'ALL' ? '전체(누적)' : `${y}년`;
+    return `<button class="year-btn ${selectedStationYear === y ? 'active' : ''}" data-y="${y}">${label}</button>`;
+  }).join('');
+  wrap.querySelectorAll('button').forEach(b => {
+    b.onclick = () => {
+      selectedStationYear = b.dataset.y;
+      renderStationDetail(name);
+    };
+  });
+}
+
+function renderStationDetail(name) {
+  const so = state.stations[name];
+  if (!so) return;
+  renderStationYearButtons(name);
+
+  const b = selectedStationYear === 'ALL' ? so.ALL : (so.byYear[selectedStationYear] || getEmptyYearBucket());
+  const abRate = b.count ? (b.abnormal / b.count * 100) : 0;
+  const badge = (b.pl + b.es >= 3 || abRate >= 20)
+    ? `<span class="badge danger">집중관리</span>`
+    : (abRate >= 12 ? `<span class="badge warn">주의</span>` : `<span class="badge ok">정상</span>`);
+  document.getElementById('stationBadge').innerHTML = badge;
+
+  const firstStr = (so.ALL.firstDate && so.ALL.firstDate !== '9999-99-99') ? so.ALL.firstDate : '-';
+  const activeMonths = Math.max(1, b.monthlyCnt.filter(c => c > 0).length);
+  document.getElementById('stationKpis').innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">충전기 수 / 개시일</div><div class="kpi-value">${so.chargers.size}기</div><div class="kpi-sub">개시일: ${firstStr}</div></div>
+    <div class="kpi-card"><div class="kpi-label">충전건수 (${selectedStationYear === 'ALL' ? '누적' : selectedStationYear + '년'})</div><div class="kpi-value">${fmt(b.count)}건</div><div class="kpi-sub">${Array.from(so.models).join(', ')}</div></div>
+    <div class="kpi-card"><div class="kpi-label">총 충전량</div><div class="kpi-value">${fmt1(b.kwh)} kWh</div><div class="kpi-sub">기당 월평균 ${fmt1(b.kwh / (so.chargers.size || 1) / activeMonths)} kWh</div></div>
+    <div class="kpi-card"><div class="kpi-label">총 충전요금</div><div class="kpi-value">${fmt(b.fee)}원</div></div>
+    <div class="kpi-card"><div class="kpi-label">비정상 종료율</div><div class="kpi-value">${abRate.toFixed(1)}%</div><div class="kpi-sub">PL ${b.pl} / ES ${b.es} / Other ${b.other}</div></div>
+  `;
+
+  const chList = Object.values(b.chargers).sort((c1, c2) => c1.id.localeCompare(c2.id));
+  let cHtml = `<thead><tr><th>충전기 ID</th><th>모델ID</th><th>최초충전일</th><th class="num">건수</th><th class="num">충전량(kWh)</th><th class="num">정상</th><th class="num">Other</th><th class="num">PowerLoss</th><th class="num">ES</th><th class="num">0kWh</th></tr></thead><tbody>`;
+  if (!chList.length) cHtml += `<tr><td colspan="10">해당 연도 데이터가 없습니다.</td></tr>`;
+  for (const c of chList) {
+    const cFirst = (so.ALL.chargers[c.id]?.firstDate && so.ALL.chargers[c.id].firstDate !== '9999-99-99') ? so.ALL.chargers[c.id].firstDate : '-';
+    cHtml += `<tr><td>${c.id}</td><td>${c.model}</td><td>${cFirst}</td><td class="num">${fmt(c.count)}</td><td class="num">${fmt1(c.kwh)}</td>
+      <td class="num">${fmt(c.normal)}</td><td class="num">${c.other}</td>
+      <td class="num" style="color:${c.pl ? '#dc2626' : 'inherit'};font-weight:700">${c.pl}</td>
+      <td class="num" style="color:${c.es ? '#dc2626' : 'inherit'};font-weight:700">${c.es}</td>
+      <td class="num">${c.zero}</td></tr>`;
+  }
+  document.getElementById('tblStationChargers').innerHTML = cHtml + '</tbody>';
+
+  document.getElementById('stMonthlyTitle').textContent = `월별 충전량(kWh) 추이 (${selectedStationYear === 'ALL' ? '전체 누적' : selectedStationYear + '년'} · 1~12월)`;
+  destroyChart('chartStMonthly');
+  charts.chartStMonthly = new Chart(document.getElementById('chartStMonthly'), {
+    type: 'bar',
+    data: {
+      labels: Array.from({ length: 12 }, (_, i) => `${i + 1}월`),
+      datasets: [{ label: '충전량(kWh)', data: b.monthlyKwh, backgroundColor: '#0f766e' }]
+    },
+    options: { responsive: true, maintainAspectRatio: false }
   });
 
-  document.getElementById("drawerBody").innerHTML=html;
-  document.getElementById("overlay").classList.add("open");
-  document.getElementById("detailDrawer").classList.add("open");
+  destroyChart('chartStHourly');
+  charts.chartStHourly = new Chart(document.getElementById('chartStHourly'), {
+    type: 'bar',
+    data: {
+      labels: Array.from({ length: 24 }, (_, i) => `${i}시`),
+      datasets: [{ label: '건수', data: b.hourly, backgroundColor: '#3b82f6' }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+  });
+
+  const authRows = Object.entries(b.auth).sort((x, y) => y[1].count - x[1].count);
+  let aHtml = `<thead><tr><th>인증구분</th><th class="num">건수</th><th>마지막 성공일</th><th class="num">경과일</th></tr></thead><tbody>`;
+  if (!authRows.length) aHtml += `<tr><td colspan="4">인증 데이터가 없습니다.</td></tr>`;
+  for (const [k, info] of authRows) {
+    const gap = daysBetween(info.lastDate, state.maxDate);
+    const gapStr = gap === null ? '-' : (gap >= 7 ? `<span class="badge danger">D+${gap}</span>` : (gap >= 3 ? `<span class="badge warn">D+${gap}</span>` : `D+${gap}`));
+    aHtml += `<tr><td>${k}</td><td class="num">${fmt(info.count)}</td><td>${info.lastDate !== '0000-00-00' ? info.lastDate : '-'}</td><td class="num">${gapStr}</td></tr>`;
+  }
+  document.getElementById('tblStAuth').innerHTML = aHtml + '</tbody>';
+
+  // 수정된 정렬 코드 (매개변수명 k1, k2 사용)
+  const mKeys = Object.keys(b.member).sort((k1, k2) => b.member[k2] - b.member[k1]);
+  const mVals = mKeys.map(k => b.member[k]);
+  const mTotal = mVals.reduce((x, y) => x + y, 0) || 1;
+  destroyChart('chartStMember');
+  charts.chartStMember = new Chart(document.getElementById('chartStMember'), {
+    type: 'doughnut',
+    data: {
+      labels: mKeys.map((k, i) => `${k} ${((mVals[i] / mTotal) * 100).toFixed(1)}%(${mVals[i].toLocaleString('ko-KR')})`),
+      datasets: [{ data: mVals, backgroundColor: ['#0f766e', '#3b82f6', '#f59e0b', '#6366f1', '#94a3b8'] }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'right', labels: { font: { size: 11 } } },
+        tooltip: { callbacks: { label: (ctx) => `${((ctx.raw / mTotal) * 100).toFixed(1)}%(${ctx.raw.toLocaleString('ko-KR')})` } }
+      }
+    }
+  });
+
+  let yHtml = `<thead><tr><th>연도</th><th>최초충전일</th><th class="num">건수</th><th class="num">충전량(kWh)</th><th class="num">월평균(kWh)</th><th class="num">충전요금</th><th class="num">비정상률</th></tr></thead><tbody>`;
+  for (const y of state.years) {
+    const yb = so.byYear[y];
+    if (!yb) continue;
+    const am = Math.max(1, yb.monthlyCnt.filter(c => c > 0).length);
+    yHtml += `<tr><td>${y}년</td><td>${yb.firstDate !== '9999-99-99' ? yb.firstDate : '-'}</td><td class="num">${fmt(yb.count)}</td>
+      <td class="num">${fmt1(yb.kwh)}</td><td class="num">${fmt1(yb.kwh / am)}</td><td class="num">${fmt(yb.fee)}</td>
+      <td class="num">${yb.count ? (yb.abnormal / yb.count * 100).toFixed(1) : 0}%</td></tr>`;
+  }
+  document.getElementById('tblStYears').innerHTML = yHtml + '</tbody>';
+
+  const matched = state.csFaults.filter(f => f.station.includes(name) || name.includes(f.station)).slice(-15).reverse();
+  let fHtml = `<thead><tr><th>접수일</th><th>충전기ID</th><th>내용</th></tr></thead><tbody>`;
+  if (!matched.length) fHtml += `<tr><td colspan="3">매칭되는 콜센터 고장접수 내역이 없습니다.</td></tr>`;
+  for (const f of matched) {
+    fHtml += `<tr><td>${f.date}</td><td>${f.chargerId}</td><td style="white-space:normal;min-width:180px;">${f.detail}</td></tr>`;
+  }
+  document.getElementById('tblStFaults').innerHTML = fHtml + '</tbody>';
 }
 
-function addDetailChargerRow(){ sites.find(x=>x.id===currentSiteId).chargers.push({maker:"",capacity:"",count:1,chargerIds:""}); saveAllSites(); renderTables(); openDetailDrawer(currentSiteId); }
-function updateDetailCharger(i,f,v){ sites.find(x=>x.id===currentSiteId).chargers[i][f]=v; saveAllSites(); renderTables(); }
-function removeDetailCharger(i){ const s=sites.find(x=>x.id===currentSiteId); if(s.chargers.length<=1) return; s.chargers.splice(i,1); saveAllSites(); renderTables(); openDetailDrawer(currentSiteId); }
-function updateSiteMeta(f,v){ sites.find(x=>x.id===currentSiteId)[f]=v; saveAllSites(); renderTables(); openDetailDrawer(currentSiteId); }
-function changeSiteType(t){ const s=sites.find(x=>x.id===currentSiteId); if(s.type===t) return; s.type=t; s.stages=buildInitialStages(t); saveAllSites(); renderTables(); openDetailDrawer(currentSiteId); }
-function updateStep(si,pi,f,v){ const sp=sites.find(x=>x.id===currentSiteId).stages[si].steps[pi]; sp[f]=v; if(f==="status"&&v==="DONE"&&!sp.date) sp.date=getTodayStr(); saveAllSites(); renderTables(); openDetailDrawer(currentSiteId); }
-function deleteCurrentSite(){ if(!confirm("이 현장을 삭제하시겠습니까?")) return; sites=sites.filter(x=>x.id!==currentSiteId); saveAllSites(); closeAllPanels(); renderTables(); }
-function addNewModalChargerRow(){ const d=document.createElement("div"); d.className="charger-row-edit"; d.innerHTML=`<input class="nc-maker" placeholder="제조사"/><input class="nc-cap" placeholder="용량"/><input type="number" class="nc-cnt" min="1" value="1"/><input class="nc-ids" placeholder="충전기ID"/><button type="button" class="danger sm" onclick="this.parentElement.remove()">✕</button>`; document.getElementById("newChargersContainer").appendChild(d); }
-function openNewModal(){ document.getElementById("newChargersContainer").innerHTML=""; addNewModalChargerRow(); document.getElementById("overlay").classList.add("open"); document.getElementById("newModal").classList.add("open"); }
-function createSite(){
-  const name=document.getElementById("fName").value.trim(), region=document.getElementById("fRegion").value;
-  if(!region||!name) return alert("지역과 충전소명을 입력하세요.");
-  const type=document.getElementById("fType").value;
-  const chargers=[...document.querySelectorAll("#newChargersContainer .charger-row-edit")].map(r=>({maker:r.querySelector(".nc-maker").value.trim(),capacity:r.querySelector(".nc-cap").value.trim(),count:Number(r.querySelector(".nc-cnt").value)||1,chargerIds:r.querySelector(".nc-ids").value.trim()}));
-  sites.unshift({
-    id:"s_"+Date.now(), type, region, stationId:document.getElementById("fStationId").value.trim(), name,
-    coopName:document.getElementById("fCoopName").value.trim(), address:document.getElementById("fAddress").value.trim(),
-    officeCode:document.getElementById("fOfficeCode").value.trim(), siteCode:document.getElementById("fSiteCode").value.trim(),
-    chargers, openDate:document.getElementById("fOpenDate").value,
-    contactName:document.getElementById("fContactName").value.trim(), contactTitle:document.getElementById("fContactTitle").value.trim(),
-    contactPhone:document.getElementById("fContactPhone").value.trim(), kepcoNo:document.getElementById("fKepcoNo").value.trim(),
-    note:document.getElementById("fNote").value.trim(), savedDocs:{}, stages:buildInitialStages(type)
+function renderReportYearButtons() {
+  const wrap = document.getElementById('reportYearBtns');
+  const btns = [...state.years, 'ALL'];
+  wrap.innerHTML = btns.map(y => {
+    const label = y === 'ALL' ? '전체(누적)' : `${y}년`;
+    return `<button class="year-btn ${selectedReportYear === y ? 'active' : ''}" data-y="${y}">${label}</button>`;
+  }).join('');
+  wrap.querySelectorAll('button').forEach(b => {
+    b.onclick = () => {
+      selectedReportYear = b.dataset.y;
+      renderReportYearButtons();
+      renderReport();
+    };
   });
-  saveAllSites(); closeAllPanels(); renderTables();
-}
-function openBulkModal(){ document.getElementById("bulkTextarea").value=""; document.getElementById("overlay").classList.add("open"); document.getElementById("bulkModal").classList.add("open"); }
-function processBulkPaste(){
-  const lines=document.getElementById("bulkTextarea").value.trim().split(/\r?\n/).filter(Boolean); let add=0;
-  lines.forEach((l,i)=>{
-    const c=l.split("\t").map(x=>x.trim()); if(c.length<4) return;
-    const ty=c[0].includes("위탁")?"CONSIGN":"DIRECT";
-    sites.unshift({
-      id:"b_"+Date.now()+"_"+i, type:ty, region:c[1]||"", stationId:c[2]||"", name:c[3]||"미지정", coopName:c[4]||"",
-      address:c[5]||"", officeCode:c[6]||"", siteCode:c[7]||"", chargers:[{maker:c[8]||"",capacity:c[9]||"",count:Number(c[10])||1,chargerIds:c[11]||""}],
-      openDate:c[12]||"", contactName:c[13]||"", contactTitle:c[14]||"", contactPhone:c[15]||"", kepcoNo:c[16]||"", note:c[17]||"",
-      savedDocs:{}, stages:buildInitialStages(ty)
-    }); add++;
-  });
-  saveAllSites(); closeAllPanels(); renderTables(); alert(`${add}건 등록되었습니다.`);
-}
-function clearSampleData(){ sites=sites.filter(s=>!s.isSample); saveAllSites(); renderTables(); }
-function closeAllPanels(){ ["overlay","detailDrawer","newModal","bulkModal"].forEach(id=>document.getElementById(id).classList.remove("open")); }
-function exportJSON(){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(sites,null,2)],{type:"application/json"})); a.download=`NHCharge_구축백업_${getTodayStr().replace(/-/g,"")}.json`; a.click(); }
-function importJSON(e){ const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=ev=>{ sites=JSON.parse(ev.target.result).map(normalizeSite); saveAllSites(); renderTables(); alert("복원되었습니다."); }; r.readAsText(f); }
-function exportCSV(){
-  const h=["유형","지역","충전소ID","충전소명","농축협명","주소","사무소코드","사업장코드","제조사","용량","기수","충전기ID","목표일","담당자 성명","담당자 직급","담당자 연락처","한전고객번호","진행률"];
-  const rows=[]; sites.forEach(s=>(s.chargers||[]).forEach(c=>rows.push([s.type==="DIRECT"?"직접":"위탁",s.region,s.stationId,s.name,s.coopName,s.address,s.officeCode,s.siteCode,c.maker,c.capacity,c.count,c.chargerIds,s.openDate,s.contactName,s.contactTitle,s.contactPhone,s.kepcoNo,calcProgress(s).pct+"%"].map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(","))));
-  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\uFEFF"+[h.join(","),...rows].join("\n")],{type:"text/csv;charset=utf-8;"})); a.download=`NHCharge_구축현황_${getTodayStr().replace(/-/g,"")}.csv`; a.click();
 }
 
-if ("serviceWorker" in navigator) { navigator.serviceWorker.register("./sw.js"); }
-(async function(){ populateRegionDropdowns(); sites=await loadAllSites(); renderTables(); })();
+function renderReport() {
+  const rb = state.reportByYear[selectedReportYear] || getEmptyRepBucket();
+  const yLabel = selectedReportYear === 'ALL' ? '전체 누적' : `${selectedReportYear}년`;
+
+  const coop1 = rb.member['조합원'] || { count: 0, kwh: 0, fee: 0 };
+  const coop2 = rb.member['준조합원'] || { count: 0, kwh: 0, fee: 0 };
+  const coopCnt = coop1.count + coop2.count;
+  const coopKwh = coop1.kwh + coop2.kwh;
+  const coopFee = coop1.fee + coop2.fee;
+  const coopCntPct = rb.count ? (coopCnt / rb.count * 100) : 0;
+  const coopKwhPct = rb.kwh ? (coopKwh / rb.kwh * 100) : 0;
+  const coopAvgPrice = coopKwh ? (coopFee / coopKwh) : 0;
+
+  const roam = rb.member['환경부회원'] || { count: 0, kwh: 0, fee: 0 };
+  const roamAvgPrice = roam.kwh ? (roam.fee / roam.kwh) : 0;
+  const savingEst = (roamAvgPrice > coopAvgPrice) ? (roamAvgPrice - coopAvgPrice) * coopKwh : 0;
+
+  const co2Kg = rb.kwh * 0.42;
+  const trees = co2Kg / 6.6;
+
+  document.getElementById('reportSummaryText').innerHTML =
+    `<b>[${yLabel} 농식품부 보고 요약 문구]</b> NH Charge 자사 충전소 ${fmt(rb.stations.size)}개소(${fmt(rb.chargers.size)}기) 운영 결과, ` +
+    `총 <b>${fmt(rb.count)}건 / ${fmt1(rb.kwh)} kWh</b>를 공급하여 약 <b>${fmt1(co2Kg / 1000)}톤의 CO₂ 감축 효과</b>(소나무 약 ${fmt(trees)}그루 식재 효과)를 달성하였습니다. ` +
+    `이 중 조합원·준조합원 이용은 <b>${fmt(coopCnt)}건(${coopCntPct.toFixed(1)}%)</b>으로, 환경부 로밍 평균 단가(${fmt1(roamAvgPrice)}원/kWh) 대비 ` +
+    `저렴한 단가(${fmt1(coopAvgPrice)}원/kWh)를 제공하여 약 <b>${fmt(savingEst)}원</b>의 충전 요금 부담 경감 효과를 창출하였습니다.`;
+
+  document.getElementById('reportKpis').innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">운영 규모</div><div class="kpi-value">${fmt(rb.stations.size)}개소</div><div class="kpi-sub">총 ${fmt(rb.chargers.size)}기</div></div>
+    <div class="kpi-card"><div class="kpi-label">조합원·준조합원 이용률</div><div class="kpi-value">${coopCntPct.toFixed(1)}%</div><div class="kpi-sub">${fmt(coopCnt)}건 / ${fmt1(coopKwh)} kWh (${coopKwhPct.toFixed(1)}%)</div></div>
+    <div class="kpi-card"><div class="kpi-label">요금 경감 효과 (추정)</div><div class="kpi-value">${fmt(savingEst)}원</div><div class="kpi-sub">로밍 단가 대비</div></div>
+    <div class="kpi-card"><div class="kpi-label">CO₂ 감축 효과 (추정)</div><div class="kpi-value">${fmt1(co2Kg / 1000)}톤</div><div class="kpi-sub">소나무 약 ${fmt(trees)}그루</div></div>
+  `;
+
+  const coopMonthlyPct = rb.monthlyTotal.map((tot, i) => tot ? Number((rb.monthlyCoop[i] / tot * 100).toFixed(1)) : 0);
+  destroyChart('chartRepCoop');
+  charts.chartRepCoop = new Chart(document.getElementById('chartRepCoop'), {
+    type: 'line',
+    data: {
+      labels: Array.from({ length: 12 }, (_, i) => `${i + 1}월`),
+      datasets: [{ label: '조합원·준조합원 비중(%)', data: coopMonthlyPct, borderColor: '#0f766e', backgroundColor: 'rgba(15,118,110,0.15)', fill: true, tension: 0.3 }]
+    },
+    plugins: [ChartDataLabels],
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      layout: { padding: { top: 18 } },
+      plugins: { datalabels: { align: 'top', color: '#0f766e', font: { size: 10, weight: 'bold' }, formatter: v => v > 0 ? `${v}%` : '' } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+
+  const mKeys = Object.keys(rb.member).sort((k1, k2) => rb.member[k2].count - rb.member[k1].count);
+  const avgPrices = mKeys.map(k => rb.member[k].kwh ? Number((rb.member[k].fee / rb.member[k].kwh).toFixed(1)) : 0);
+  destroyChart('chartRepPrice');
+  charts.chartRepPrice = new Chart(document.getElementById('chartRepPrice'), {
+    type: 'bar',
+    data: { labels: mKeys, datasets: [{ label: '평균 단가(원/kWh)', data: avgPrices, backgroundColor: '#6366f1' }] },
+    plugins: [ChartDataLabels],
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      layout: { padding: { top: 20 } },
+      plugins: { legend: { display: false }, datalabels: { anchor: 'end', align: 'top', color: '#1f2937', font: { size: 11, weight: 'bold' }, formatter: v => `${v}원` } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+
+  let mHtml = `<thead><tr><th>회원구분</th><th class="num">건수(건)</th><th class="num">건수 비중</th><th class="num">충전량(kWh)</th><th class="num">충전량 비중</th><th class="num">충전요금(원)</th><th class="num">평균 단가(원/kWh)</th></tr></thead><tbody>`;
+  for (const k of mKeys) {
+    const info = rb.member[k];
+    mHtml += `<tr><td>${k}</td><td class="num">${fmt(info.count)}</td><td class="num">${rb.count ? (info.count / rb.count * 100).toFixed(2) : 0}%</td>
+      <td class="num">${fmt1(info.kwh)}</td><td class="num">${rb.kwh ? (info.kwh / rb.kwh * 100).toFixed(2) : 0}%</td>
+      <td class="num">${fmt(info.fee)}</td><td class="num">${info.kwh ? (info.fee / info.kwh).toFixed(1) : 0}원</td></tr>`;
+  }
+  document.getElementById('tblRepMember').innerHTML = mHtml + '</tbody>';
+
+  const rgList = Object.entries(rb.regions).sort((a, b) => b[1].kwh - a[1].kwh);
+  let rHtml = `<thead><tr><th>지역(시·도)</th><th class="num">충전소(개소)</th><th class="num">충전기(기)</th><th class="num">건수(건)</th><th class="num">충전량(kWh)</th><th class="num">충전요금(원)</th></tr></thead><tbody>`;
+  for (const [rg, info] of rgList) {
+    rHtml += `<tr><td>${rg}</td><td class="num">${fmt(info.stations.size)}</td><td class="num">${fmt(info.chargers.size)}</td>
+      <td class="num">${fmt(info.count)}</td><td class="num">${fmt1(info.kwh)}</td><td class="num">${fmt(info.fee)}</td></tr>`;
+  }
+  document.getElementById('tblRepRegion').innerHTML = rHtml + '</tbody>';
+}
 </script>
 </body>
 </html>
