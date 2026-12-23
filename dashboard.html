@@ -552,10 +552,10 @@ function getEmptyRepBucket() {
   return {
     count: 0, kwh: 0, fee: 0, pay: 0,
     stations: new Set(), chargers: new Set(),
-    member: {}, // mem -> { count, kwh, fee }
+    member: {},
     monthlyTotal: Array(12).fill(0),
     monthlyCoop: Array(12).fill(0),
-    regions: {} // region -> { stations: Set, chargers: Set, count, kwh, fee }
+    regions: {}
   };
 }
 
@@ -638,7 +638,6 @@ function processPerfData(rows) {
     const payRes = String(r['결제처리결과'] || '').trim();
     const { ymd, ym, year, month, hour } = parseDateInfo(r['충전시작일시'] || r['거래일자']);
 
-    // NH로 시작하지 않으면 타사 충전기 이용 건으로 통계 제외
     if (!cid.startsWith('NH')) {
       s.totals.extCount++;
       s.totals.extFee += fee;
@@ -661,14 +660,12 @@ function processPerfData(rows) {
     s.roaming[trade] = (s.roaming[trade] || 0) + 1;
     s.member[mem] = (s.member[mem] || 0) + 1;
 
-    // 농식품부 보고용 집계
     addRepBucket(s.reportByYear.ALL, st, cid, region, mem, kwh, fee, pay, month);
     if (year !== '미상') {
       if (!s.reportByYear[year]) s.reportByYear[year] = getEmptyRepBucket();
       addRepBucket(s.reportByYear[year], st, cid, region, mem, kwh, fee, pay, month);
     }
 
-    // 충전소별(전체 + 연도별) 집계
     if (!s.stations[st]) {
       s.stations[st] = { name: st, region, chargers: new Set(), models: new Set(), ALL: getEmptyYearBucket(), byYear: {} };
     }
@@ -680,7 +677,6 @@ function processPerfData(rows) {
       addYearBucket(so.byYear[year], cid, model, ymd, month, hour, reason, mem, auth, kwh, fee, pay, isAb);
     }
 
-    // 전역 충전기별 집계 (장애 경고용)
     if (!s.chargers[cid]) {
       s.chargers[cid] = { id: cid, station: st, model, count: 0, normal: 0, other: 0, pl: 0, es: 0, zero: 0 };
     }
@@ -692,7 +688,6 @@ function processPerfData(rows) {
     else if (reason === 'EmergencyStop') co.es++;
     if (kwh === 0) co.zero++;
 
-    // 모델별 집계
     if (!s.models[model]) s.models[model] = { model, chargers: new Set(), count: 0, normal: 0, other: 0, pl: 0, es: 0 };
     const mo = s.models[model];
     mo.chargers.add(cid); mo.count++;
@@ -701,7 +696,6 @@ function processPerfData(rows) {
     else if (reason === 'PowerLoss') mo.pl++;
     else if (reason === 'EmergencyStop') mo.es++;
 
-    // 이상 거래 추출
     if (kwh === 0 || ['실패', '실패(결제 완료)', '요청', '제외'].includes(payRes)) {
       if (s.issues.length < 100) {
         s.issues.push({ date: ymd, txId: String(r['거래고유번호'] || ''), station: st, chargerId: cid, kwh, pay, payRes: payRes || '-', reason });
@@ -778,7 +772,7 @@ function renderOverview() {
   });
 
   destroyChart('chartMember');
-  const mKeys = Object.keys(state.member).sort((a, b) => state.member[b] - state.member[a]);
+  const mKeys = Object.keys(state.member).sort((k1, k2) => state.member[k2] - state.member[k1]);
   const mVals = mKeys.map(k => state.member[k]);
   const mTotal = mVals.reduce((a, b) => a + b, 0) || 1;
   charts.chartMember = new Chart(document.getElementById('chartMember'), {
@@ -946,8 +940,7 @@ function renderStationDetail(name) {
     <div class="kpi-card"><div class="kpi-label">비정상 종료율</div><div class="kpi-value">${abRate.toFixed(1)}%</div><div class="kpi-sub">PL ${b.pl} / ES ${b.es} / Other ${b.other}</div></div>
   `;
 
-  // 기별 비교표
-  const chList = Object.values(b.chargers).sort((a, b) => a.id.localeCompare(b.id));
+  const chList = Object.values(b.chargers).sort((c1, c2) => c1.id.localeCompare(c2.id));
   let cHtml = `<thead><tr><th>충전기 ID</th><th>모델ID</th><th>최초충전일</th><th class="num">건수</th><th class="num">충전량(kWh)</th><th class="num">정상</th><th class="num">Other</th><th class="num">PowerLoss</th><th class="num">ES</th><th class="num">0kWh</th></tr></thead><tbody>`;
   if (!chList.length) cHtml += `<tr><td colspan="10">해당 연도 데이터가 없습니다.</td></tr>`;
   for (const c of chList) {
@@ -960,7 +953,6 @@ function renderStationDetail(name) {
   }
   document.getElementById('tblStationChargers').innerHTML = cHtml + '</tbody>';
 
-  // 1~12월 고정 축 차트
   document.getElementById('stMonthlyTitle').textContent = `월별 충전량(kWh) 추이 (${selectedStationYear === 'ALL' ? '전체 누적' : selectedStationYear + '년'} · 1~12월)`;
   destroyChart('chartStMonthly');
   charts.chartStMonthly = new Chart(document.getElementById('chartStMonthly'), {
@@ -982,8 +974,7 @@ function renderStationDetail(name) {
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
   });
 
-  // 인증수단별 마지막 성공일
-  const authRows = Object.entries(b.auth).sort((a, b) => b[1].count - a[1].count);
+  const authRows = Object.entries(b.auth).sort((x, y) => y[1].count - x[1].count);
   let aHtml = `<thead><tr><th>인증구분</th><th class="num">건수</th><th>마지막 성공일</th><th class="num">경과일</th></tr></thead><tbody>`;
   if (!authRows.length) aHtml += `<tr><td colspan="4">인증 데이터가 없습니다.</td></tr>`;
   for (const [k, info] of authRows) {
@@ -993,8 +984,8 @@ function renderStationDetail(name) {
   }
   document.getElementById('tblStAuth').innerHTML = aHtml + '</tbody>';
 
-  // 회원구분 도넛 (비율+숫자)
-  const mKeys = Object.keys(b.member).sort((a, b) => b.member[b] - b.member[a]);
+  // 수정된 정렬 코드 (매개변수명 k1, k2 사용)
+  const mKeys = Object.keys(b.member).sort((k1, k2) => b.member[k2] - b.member[k1]);
   const mVals = mKeys.map(k => b.member[k]);
   const mTotal = mVals.reduce((x, y) => x + y, 0) || 1;
   destroyChart('chartStMember');
@@ -1013,7 +1004,6 @@ function renderStationDetail(name) {
     }
   });
 
-  // 연도별 비교 표
   let yHtml = `<thead><tr><th>연도</th><th>최초충전일</th><th class="num">건수</th><th class="num">충전량(kWh)</th><th class="num">월평균(kWh)</th><th class="num">충전요금</th><th class="num">비정상률</th></tr></thead><tbody>`;
   for (const y of state.years) {
     const yb = so.byYear[y];
@@ -1025,7 +1015,6 @@ function renderStationDetail(name) {
   }
   document.getElementById('tblStYears').innerHTML = yHtml + '</tbody>';
 
-  // 콜센터 접수 내역
   const matched = state.csFaults.filter(f => f.station.includes(name) || name.includes(f.station)).slice(-15).reverse();
   let fHtml = `<thead><tr><th>접수일</th><th>충전기ID</th><th>내용</th></tr></thead><tbody>`;
   if (!matched.length) fHtml += `<tr><td colspan="3">매칭되는 콜센터 고장접수 내역이 없습니다.</td></tr>`;
@@ -1035,7 +1024,6 @@ function renderStationDetail(name) {
   document.getElementById('tblStFaults').innerHTML = fHtml + '</tbody>';
 }
 
-// 6. 농식품부 보고용
 function renderReportYearButtons() {
   const wrap = document.getElementById('reportYearBtns');
   const btns = [...state.years, 'ALL'];
@@ -1085,7 +1073,6 @@ function renderReport() {
     <div class="kpi-card"><div class="kpi-label">CO₂ 감축 효과 (추정)</div><div class="kpi-value">${fmt1(co2Kg / 1000)}톤</div><div class="kpi-sub">소나무 약 ${fmt(trees)}그루</div></div>
   `;
 
-  // 월별 조합원·준조합원 비중 추이
   const coopMonthlyPct = rb.monthlyTotal.map((tot, i) => tot ? Number((rb.monthlyCoop[i] / tot * 100).toFixed(1)) : 0);
   destroyChart('chartRepCoop');
   charts.chartRepCoop = new Chart(document.getElementById('chartRepCoop'), {
@@ -1103,8 +1090,7 @@ function renderReport() {
     }
   });
 
-  // 회원구분별 평균 단가 비교
-  const mKeys = Object.keys(rb.member).sort((a, b) => rb.member[b].count - rb.member[a].count);
+  const mKeys = Object.keys(rb.member).sort((k1, k2) => rb.member[k2].count - rb.member[k1].count);
   const avgPrices = mKeys.map(k => rb.member[k].kwh ? Number((rb.member[k].fee / rb.member[k].kwh).toFixed(1)) : 0);
   destroyChart('chartRepPrice');
   charts.chartRepPrice = new Chart(document.getElementById('chartRepPrice'), {
@@ -1119,7 +1105,6 @@ function renderReport() {
     }
   });
 
-  // 회원구분별 표
   let mHtml = `<thead><tr><th>회원구분</th><th class="num">건수(건)</th><th class="num">건수 비중</th><th class="num">충전량(kWh)</th><th class="num">충전량 비중</th><th class="num">충전요금(원)</th><th class="num">평균 단가(원/kWh)</th></tr></thead><tbody>`;
   for (const k of mKeys) {
     const info = rb.member[k];
@@ -1129,7 +1114,6 @@ function renderReport() {
   }
   document.getElementById('tblRepMember').innerHTML = mHtml + '</tbody>';
 
-  // 지역별 표
   const rgList = Object.entries(rb.regions).sort((a, b) => b[1].kwh - a[1].kwh);
   let rHtml = `<thead><tr><th>지역(시·도)</th><th class="num">충전소(개소)</th><th class="num">충전기(기)</th><th class="num">건수(건)</th><th class="num">충전량(kWh)</th><th class="num">충전요금(원)</th></tr></thead><tbody>`;
   for (const [rg, info] of rgList) {
