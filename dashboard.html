@@ -237,7 +237,7 @@
   <div class="upload-bar">
     <label class="upload-btn">
       ① 요약 JSON 불러오기 (.json)
-      <input type="file" id="jsonFile" accept=".json" />
+      <input type="file" id="jsonFile" accept=".json,application/json,text/plain,*/*" />
     </label>
     <label class="upload-btn secondary">
       ② 엑셀 직접 업로드 (기존)
@@ -471,18 +471,30 @@ document.querySelectorAll('nav button').forEach(btn => {
   });
 });
 
-// ① 요약 JSON 불러오기 (코랩 생성본)
+// ① 요약 JSON 불러오기 (코랩 생성본 · 태블릿 호환 & NaN 자동 방지)
 document.getElementById('jsonFile').addEventListener('change', async (e) => {
   const file = e.target.files[0];
-  if (!file) return;
-  document.getElementById('fileStatus').textContent = '요약 JSON 불러오는 중...';
+  if (!file) {
+    alert('파일이 선택되지 않았습니다.');
+    return;
+  }
+  const statusEl = document.getElementById('fileStatus');
+  statusEl.textContent = `선택됨: ${file.name} (${Math.round(file.size / 1024)} KB) 읽는 중...`;
   try {
     const text = await file.text();
-    const data = JSON.parse(text);
+    if (!text || text.trim().length === 0) {
+      alert('파일 내용이 비어 있습니다. 코랩에서 다시 생성해 주세요.');
+      statusEl.textContent = '빈 파일';
+      return;
+    }
+    const safeText = text.replace(/\bNaN\b/g, 'null').replace(/\bInfinity\b/g, 'null');
+    const data = JSON.parse(safeText);
     loadFromSummaryJson(data, file.name);
   } catch (err) {
-    alert('JSON 파일을 읽는 중 오류가 발생했습니다: ' + err.message);
-    document.getElementById('fileStatus').textContent = 'JSON 읽기 실패';
+    alert('JSON 읽기 오류: ' + err.message);
+    statusEl.textContent = 'JSON 읽기 실패';
+  } finally {
+    e.target.value = '';
   }
 });
 
@@ -536,6 +548,8 @@ document.getElementById('perfFile').addEventListener('change', async (e) => {
   } catch (err) {
     alert('파일을 읽는 중 오류가 발생했습니다: ' + err.message);
     document.getElementById('fileStatus').textContent = '읽기 실패';
+  } finally {
+    e.target.value = '';
   }
 });
 
@@ -563,422 +577,4 @@ function parseDateInfo(val) {
 
 function getEmptyYearBucket() {
   return {
-    count: 0, kwh: 0, fee: 0, pay: 0, abnormal: 0, pl: 0, es: 0, other: 0, zero: 0,
-    firstDate: '9999-99-99',
-    monthlyKwh: Array(12).fill(0),
-    monthlyCnt: Array(12).fill(0),
-    hourly: Array(24).fill(0),
-    member: {},
-    auth: {},
-    chargers: {}
-  };
-}
-
-function getEmptyRepBucket() {
-  return {
-    count: 0, kwh: 0, fee: 0, pay: 0,
-    stationCount: 0, chargerCount: 0,
-    member: {},
-    monthlyTotal: Array(12).fill(0),
-    monthlyCoop: Array(12).fill(0),
-    regions: {}
-  };
-}
-
-function processPerfData(rows) {
-  const yearSet = new Set();
-  const repSets = { ALL: { stations: new Set(), chargers: new Set(), regions: {} } };
-  const s = {
-    loaded: true,
-    maxDate: '0000-00-00',
-    years: [],
-    monthly: {},
-    hourly: Array(24).fill(0),
-    roaming: {},
-    member: {},
-    stations: {},
-    chargers: {},
-    models: {},
-    issues: [],
-    totals: { count: 0, kwh: 0, fee: 0, pay: 0, abnormal: 0, zeroKwh: 0, months: 1, extCount: 0, extFee: 0 },
-    reportByYear: { ALL: getEmptyRepBucket() },
-    csFaults: state.csFaults
-  };
-
-  const stChargers = {}, stModels = {}, modelChargers = {};
-
-  function addRep(yrKey, st, cid, region, mem, kwh, fee, pay, month) {
-    if (!s.reportByYear[yrKey]) {
-      s.reportByYear[yrKey] = getEmptyRepBucket();
-      repSets[yrKey] = { stations: new Set(), chargers: new Set(), regions: {} };
-    }
-    const b = s.reportByYear[yrKey], rs = repSets[yrKey];
-    b.count++; b.kwh += kwh; b.fee += fee; b.pay += pay;
-    rs.stations.add(st); rs.chargers.add(cid);
-    if (!b.member[mem]) b.member[mem] = { count: 0, kwh: 0, fee: 0 };
-    b.member[mem].count++; b.member[mem].kwh += kwh; b.member[mem].fee += fee;
-    if (month && month >= 1 && month <= 12) {
-      b.monthlyTotal[month - 1]++;
-      if (COOP_TYPES.has(mem)) b.monthlyCoop[month - 1]++;
-    }
-    if (!b.regions[region]) {
-      b.regions[region] = { stationCount: 0, chargerCount: 0, count: 0, kwh: 0, fee: 0 };
-      rs.regions[region] = { stations: new Set(), chargers: new Set() };
-    }
-    b.regions[region].count++; b.regions[region].kwh += kwh; b.regions[region].fee += fee;
-    rs.regions[region].stations.add(st); rs.regions[region].chargers.add(cid);
-  }
-
-  function addYear(yb, cid, model, ymd, month, hour, reason, mem, auth, kwh, fee, pay, isAb) {
-    yb.count++; yb.kwh += kwh; yb.fee += fee; yb.pay += pay;
-    if (ymd && ymd < yb.firstDate) yb.firstDate = ymd;
-    if (isAb) yb.abnormal++;
-    if (reason === 'PowerLoss') yb.pl++;
-    if (reason === 'EmergencyStop') yb.es++;
-    if (reason === 'Other') yb.other++;
-    if (kwh === 0) yb.zero++;
-    if (month && month >= 1 && month <= 12) {
-      yb.monthlyKwh[month - 1] += kwh;
-      yb.monthlyCnt[month - 1]++;
-    }
-    if (hour !== null && hour >= 0 && hour < 24) yb.hourly[hour]++;
-    yb.member[mem] = (yb.member[mem] || 0) + 1;
-    if (!yb.auth[auth]) yb.auth[auth] = { count: 0, lastDate: '0000-00-00' };
-    yb.auth[auth].count++;
-    if (ymd && ymd > yb.auth[auth].lastDate) yb.auth[auth].lastDate = ymd;
-    if (!yb.chargers[cid]) {
-      yb.chargers[cid] = { id: cid, model, firstDate: ymd || '9999-99-99', count: 0, kwh: 0, normal: 0, other: 0, pl: 0, es: 0, zero: 0 };
-    }
-    const c = yb.chargers[cid];
-    if (ymd && ymd < c.firstDate) c.firstDate = ymd;
-    c.count++; c.kwh += kwh;
-    if (reason === 'Local' || reason === 'EVDisconnected') c.normal++;
-    else if (reason === 'Other') c.other++;
-    else if (reason === 'PowerLoss') c.pl++;
-    else if (reason === 'EmergencyStop') c.es++;
-    if (kwh === 0) c.zero++;
-  }
-
-  for (const r of rows) {
-    const cid = String(r['충전기'] || '').trim();
-    const stId = String(r['충전소ID'] || '').trim();
-    const st = String(r['충전소'] || '미상').trim();
-    const model = String(r['모델ID'] || '미상').trim();
-    const kwh = Number(r['충전량(kWh)'] || 0);
-    const fee = Number(r['충전요금'] || 0);
-    const pay = Number(r['결제금액'] || 0);
-    const reason = String(r['충전종료사유'] || '미상').trim() || '미상';
-    const trade = String(r['거래분류'] || '미상').trim() || '미상';
-    const mem = String(r['회원구분'] || '미상').trim() || '미상';
-    const auth = String(r['인증구분'] || '미상').trim() || '미상';
-    const payRes = String(r['결제처리결과'] || '').trim();
-    const { ymd, ym, year, month, hour } = parseDateInfo(r['충전시작일시'] || r['거래일자']);
-
-    if (!cid.startsWith('NH')) { s.totals.extCount++; s.totals.extFee += fee; continue; }
-    if (ymd && ymd > s.maxDate) s.maxDate = ymd;
-    if (year !== '미상') yearSet.add(year);
-
-    const region = REGION_MAP[stId.slice(0, 2)] || '기타';
-    const isAb = ABNORMAL_REASONS.has(reason);
-
-    s.totals.count++; s.totals.kwh += kwh; s.totals.fee += fee; s.totals.pay += pay;
-    if (isAb) s.totals.abnormal++;
-    if (kwh === 0) s.totals.zeroKwh++;
-
-    if (!s.monthly[ym]) s.monthly[ym] = { count: 0, kwh: 0, fee: 0, pay: 0 };
-    s.monthly[ym].count++; s.monthly[ym].kwh += kwh; s.monthly[ym].fee += fee; s.monthly[ym].pay += pay;
-    if (hour !== null && hour >= 0 && hour < 24) s.hourly[hour]++;
-    s.roaming[trade] = (s.roaming[trade] || 0) + 1;
-    s.member[mem] = (s.member[mem] || 0) + 1;
-
-    addRep('ALL', st, cid, region, mem, kwh, fee, pay, month);
-    if (year !== '미상') addRep(year, st, cid, region, mem, kwh, fee, pay, month);
-
-    if (!s.stations[st]) {
-      s.stations[st] = { name: st, region, chargers: [], models: [], ALL: getEmptyYearBucket(), byYear: {} };
-      stChargers[st] = new Set(); stModels[st] = new Set();
-    }
-    stChargers[st].add(cid); stModels[st].add(model);
-    addYear(s.stations[st].ALL, cid, model, ymd, month, hour, reason, mem, auth, kwh, fee, pay, isAb);
-    if (year !== '미상') {
-      if (!s.stations[st].byYear[year]) s.stations[st].byYear[year] = getEmptyYearBucket();
-      addYear(s.stations[st].byYear[year], cid, model, ymd, month, hour, reason, mem, auth, kwh, fee, pay, isAb);
-    }
-
-    if (!s.chargers[cid]) s.chargers[cid] = { id: cid, station: st, model, count: 0, normal: 0, other: 0, pl: 0, es: 0, zero: 0 };
-    const co = s.chargers[cid]; co.count++;
-    if (reason === 'Local' || reason === 'EVDisconnected') co.normal++;
-    else if (reason === 'Other') co.other++;
-    else if (reason === 'PowerLoss') co.pl++;
-    else if (reason === 'EmergencyStop') co.es++;
-    if (kwh === 0) co.zero++;
-
-    if (!s.models[model]) { s.models[model] = { model, chargerCount: 0, count: 0, normal: 0, other: 0, pl: 0, es: 0 }; modelChargers[model] = new Set(); }
-    modelChargers[model].add(cid); s.models[model].count++;
-    if (reason === 'Local' || reason === 'EVDisconnected') s.models[model].normal++;
-    else if (reason === 'Other') s.models[model].other++;
-    else if (reason === 'PowerLoss') s.models[model].pl++;
-    else if (reason === 'EmergencyStop') s.models[model].es++;
-
-    if (kwh === 0 || ['실패', '실패(결제 완료)', '요청', '제외'].includes(payRes)) {
-      if (s.issues.length < 100) s.issues.push({ date: ymd, txId: String(r['거래고유번호'] || ''), station: st, chargerId: cid, kwh, pay, payRes: payRes || '-', reason });
-    }
-  }
-
-  for (const st of Object.keys(s.stations)) {
-    s.stations[st].chargers = Array.from(stChargers[st]).sort();
-    s.stations[st].models = Array.from(stModels[st]).sort();
-  }
-  for (const m of Object.keys(s.models)) s.models[m].chargerCount = modelChargers[m].size;
-  for (const y of Object.keys(s.reportByYear)) {
-    s.reportByYear[y].stationCount = repSets[y].stations.size;
-    s.reportByYear[y].chargerCount = repSets[y].chargers.size;
-    for (const rg of Object.keys(s.reportByYear[y].regions)) {
-      s.reportByYear[y].regions[rg].stationCount = repSets[y].regions[rg].stations.size;
-      s.reportByYear[y].regions[rg].chargerCount = repSets[y].regions[rg].chargers.size;
-    }
-  }
-
-  s.years = Array.from(yearSet).sort();
-  s.totals.months = Math.max(1, Object.keys(s.monthly).filter(k => k !== '미상').length);
-  selectedStationYear = 'ALL';
-  selectedReportYear = s.years.length ? s.years[s.years.length - 1] : 'ALL';
-  state = s;
-}
-
-function renderAll() {
-  if (!state.loaded) return;
-  renderOverview();
-  renderEfficiency();
-  renderFaults();
-  renderCS();
-  populateStationSelect();
-  renderReportYearButtons();
-  renderReport();
-}
-
-function renderOverview() {
-  const t = state.totals;
-  const abRate = t.count ? (t.abnormal / t.count * 100) : 0;
-  document.getElementById('overviewKpis').innerHTML = `
-    <div class="kpi-card"><div class="kpi-label">자사(NH) 충전건수</div><div class="kpi-value">${fmt(t.count)}건</div><div class="kpi-sub">${Object.keys(state.stations).length}개소 / ${Object.keys(state.chargers).length}기</div></div>
-    <div class="kpi-card"><div class="kpi-label">총 충전량</div><div class="kpi-value">${fmt1(t.kwh)} kWh</div><div class="kpi-sub">건당 평균 ${fmt1(t.count ? t.kwh / t.count : 0)} kWh</div></div>
-    <div class="kpi-card"><div class="kpi-label">총 충전요금 (매출)</div><div class="kpi-value">${fmt(t.fee)}원</div><div class="kpi-sub">자사 결제금액 ${fmt(t.pay)}원</div></div>
-    <div class="kpi-card"><div class="kpi-label">비정상 종료율</div><div class="kpi-value">${abRate.toFixed(1)}%</div><div class="kpi-sub">Other·PowerLoss·ES</div></div>
-    <div class="kpi-card"><div class="kpi-label">0kWh 종료 건수</div><div class="kpi-value">${fmt(t.zeroKwh)}건</div><div class="kpi-sub">즉시 종료/오류 의심</div></div>
-  `;
-  document.getElementById('extMemo').textContent =
-    `* 타사 충전기 이용 내역(NH 미시작): ${fmt(t.extCount)}건 (${fmt(t.extFee)}원) — 자사 통계에서 자동 제외됨`;
-
-  const months = Object.keys(state.monthly).filter(m => m !== '미상').sort();
-  destroyChart('chartMonthly');
-  charts.chartMonthly = new Chart(document.getElementById('chartMonthly'), {
-    data: {
-      labels: months,
-      datasets: [
-        { type: 'bar', label: '충전량(kWh)', data: months.map(m => state.monthly[m].kwh), backgroundColor: 'rgba(15,118,110,0.75)', yAxisID: 'y' },
-        { type: 'line', label: '충전건수', data: months.map(m => state.monthly[m].count), borderColor: '#f59e0b', backgroundColor: '#f59e0b', tension: 0.3, yAxisID: 'y1' }
-      ]
-    },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      scales: {
-        y: { position: 'left', title: { display: true, text: 'kWh' } },
-        y1: { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: '건수' } }
-      }
-    }
-  });
-
-  destroyChart('chartHourly');
-  charts.chartHourly = new Chart(document.getElementById('chartHourly'), {
-    type: 'bar',
-    data: {
-      labels: Array.from({ length: 24 }, (_, i) => `${i}시`),
-      datasets: [{ label: '충전 시작 건수', data: state.hourly, backgroundColor: state.hourly.map((_, i) => (i >= 12 && i <= 17) ? '#dc2626' : '#64748b') }]
-    },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
-  });
-
-  destroyChart('chartRoaming');
-  const rKeys = Object.keys(state.roaming);
-  charts.chartRoaming = new Chart(document.getElementById('chartRoaming'), {
-    type: 'doughnut',
-    data: { labels: rKeys, datasets: [{ data: rKeys.map(k => state.roaming[k]), backgroundColor: ['#0f766e', '#3b82f6', '#94a3b8'] }] },
-    options: { responsive: true, maintainAspectRatio: false }
-  });
-
-  destroyChart('chartMember');
-  const mKeys = Object.keys(state.member).sort((k1, k2) => state.member[k2] - state.member[k1]);
-  const mVals = mKeys.map(k => state.member[k]);
-  const mTotal = mVals.reduce((a, b) => a + b, 0) || 1;
-  charts.chartMember = new Chart(document.getElementById('chartMember'), {
-    type: 'bar',
-    data: { labels: mKeys, datasets: [{ label: '건수', data: mVals, backgroundColor: '#0284c7' }] },
-    plugins: [ChartDataLabels],
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      layout: { padding: { top: 22 } },
-      plugins: {
-        legend: { display: false },
-        datalabels: {
-          anchor: 'end', align: 'top', color: '#1f2937',
-          font: { size: 11, weight: 'bold' },
-          formatter: (val) => `${((val / mTotal) * 100).toFixed(1)}%(${val.toLocaleString('ko-KR')})`
-        }
-      },
-      scales: { y: { beginAtZero: true } }
-    }
-  });
-}
-
-function renderEfficiency() {
-  const list = Object.values(state.stations).map(s => {
-    const chCount = (s.chargers || []).length || 1;
-    const all = s.ALL;
-    return {
-      name: s.name, chCount, count: all.count, kwh: all.kwh, fee: all.fee,
-      kwhPerChMonth: all.kwh / chCount / (state.totals.months || 1),
-      abRate: all.count ? (all.abnormal / all.count * 100) : 0
-    };
-  });
-
-  destroyChart('chartScatter');
-  charts.chartScatter = new Chart(document.getElementById('chartScatter'), {
-    type: 'scatter',
-    data: {
-      datasets: [{
-        label: '충전소',
-        data: list.map(d => ({ x: d.kwhPerChMonth, y: d.abRate, name: d.name })),
-        backgroundColor: list.map(d => d.abRate >= 15 ? '#dc2626' : (d.kwhPerChMonth >= 3000 ? '#0f766e' : '#64748b')),
-        pointRadius: 7
-      }]
-    },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      plugins: { tooltip: { callbacks: { label: ctx => `${ctx.raw.name}: 월평균 ${fmt1(ctx.raw.x)} kWh / 비정상 ${ctx.raw.y.toFixed(1)}%` } } },
-      scales: {
-        x: { title: { display: true, text: '충전기당 월평균 충전량 (kWh)' } },
-        y: { title: { display: true, text: '비정상 종료율 (%)' }, beginAtZero: true }
-      }
-    }
-  });
-
-  const sorted = [...list].sort((a, b) => b.kwh - a.kwh);
-  renderStationTable('tblTop10', sorted.slice(0, 10));
-  renderStationTable('tblBot10', [...sorted].reverse().slice(0, 10));
-}
-
-function renderStationTable(elId, rows) {
-  let html = `<thead><tr><th>충전소</th><th class="num">기수</th><th class="num">건수</th><th class="num">충전량(kWh)</th><th class="num">충전요금</th><th class="num">비정상률</th></tr></thead><tbody>`;
-  for (const r of rows) {
-    html += `<tr class="clickable-row" onclick="jumpToStation('${r.name.replace(/'/g, "\\'")}')">
-      <td>${r.name}</td><td class="num">${r.chCount}기</td><td class="num">${fmt(r.count)}</td>
-      <td class="num">${fmt1(r.kwh)}</td><td class="num">${fmt(r.fee)}</td><td class="num">${r.abRate.toFixed(1)}%</td>
-    </tr>`;
-  }
-  document.getElementById(elId).innerHTML = html + '</tbody>';
-}
-
-function jumpToStation(name) {
-  document.querySelector('nav button[data-tab="station"]').click();
-  document.getElementById('stationSelect').value = name;
-  renderStationDetail(name);
-}
-
-function renderFaults() {
-  const alerts = Object.values(state.chargers).filter(c => (c.pl + c.es) >= 2).sort((a, b) => (b.pl + b.es) - (a.pl + a.es));
-  let aHtml = `<thead><tr><th>충전소</th><th>충전기 ID</th><th>모델ID</th><th class="num">건수</th><th class="num">PowerLoss</th><th class="num">EmergencyStop</th><th class="num">Other</th></tr></thead><tbody>`;
-  if (!alerts.length) aHtml += `<tr><td colspan="7">경고 대상 충전기가 없습니다.</td></tr>`;
-  for (const c of alerts) {
-    aHtml += `<tr class="clickable-row" onclick="jumpToStation('${c.station.replace(/'/g, "\\'")}')">
-      <td>${c.station}</td><td>${c.id}</td><td>${c.model}</td><td class="num">${fmt(c.count)}</td>
-      <td class="num" style="color:${c.pl ? '#dc2626' : 'inherit'};font-weight:700">${c.pl}</td>
-      <td class="num" style="color:${c.es ? '#dc2626' : 'inherit'};font-weight:700">${c.es}</td>
-      <td class="num">${c.other}</td>
-    </tr>`;
-  }
-  document.getElementById('tblAlerts').innerHTML = aHtml + '</tbody>';
-
-  const models = Object.values(state.models).sort((a, b) => b.count - a.count);
-  let mHtml = `<thead><tr><th>모델ID</th><th class="num">충전기수</th><th class="num">총건수</th><th class="num">정상</th><th class="num">Other</th><th class="num">PowerLoss</th><th class="num">EmergencyStop</th><th class="num">비정상률</th></tr></thead><tbody>`;
-  for (const m of models) {
-    const ab = m.other + m.pl + m.es;
-    mHtml += `<tr><td>${m.model}</td><td class="num">${m.chargerCount}</td><td class="num">${fmt(m.count)}</td>
-      <td class="num">${fmt(m.normal)}</td><td class="num">${fmt(m.other)}</td><td class="num">${fmt(m.pl)}</td>
-      <td class="num">${fmt(m.es)}</td><td class="num">${m.count ? (ab / m.count * 100).toFixed(2) : 0}%</td></tr>`;
-  }
-  document.getElementById('tblModels').innerHTML = mHtml + '</tbody>';
-
-  let iHtml = `<thead><tr><th>거래일자</th><th>거래고유번호</th><th>충전소</th><th>충전기</th><th class="num">충전량</th><th class="num">결제금액</th><th>결제결과</th><th>종료사유</th></tr></thead><tbody>`;
-  for (const x of state.issues) {
-    iHtml += `<tr><td>${x.date}</td><td>${x.txId}</td><td>${x.station}</td><td>${x.chargerId}</td>
-      <td class="num">${fmt1(x.kwh)}</td><td class="num">${fmt(x.pay)}</td><td>${x.payRes}</td><td>${x.reason}</td></tr>`;
-  }
-  document.getElementById('tblIssues').innerHTML = iHtml + '</tbody>';
-}
-
-function renderCS() {
-  const counts = {};
-  for (const f of state.csFaults) counts[f.station] = (counts[f.station] || 0) + 1;
-  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 15);
-  document.getElementById('csKpis').innerHTML = state.csFaults.length ? `
-    <div class="kpi-card"><div class="kpi-label">총 고장접수 건수</div><div class="kpi-value">${fmt(state.csFaults.length)}건</div></div>
-    <div class="kpi-card"><div class="kpi-label">접수 발생 충전소</div><div class="kpi-value">${fmt(Object.keys(counts).length)}곳</div></div>
-  ` : '';
-  let html = `<thead><tr><th>충전소명</th><th class="num">고장접수 건수</th></tr></thead><tbody>`;
-  if (!top.length) html += `<tr><td colspan="2">연동된 콜센터 장애접수 데이터가 없습니다.</td></tr>`;
-  for (const [st, cnt] of top) html += `<tr><td>${st}</td><td class="num">${cnt}건</td></tr>`;
-  document.getElementById('tblCsStations').innerHTML = html + '</tbody>';
-}
-
-function populateStationSelect() {
-  const sel = document.getElementById('stationSelect');
-  const names = Object.keys(state.stations).sort((a, b) => state.stations[b].ALL.kwh - state.stations[a].ALL.kwh);
-  sel.innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join('');
-  sel.onchange = () => renderStationDetail(sel.value);
-  if (names.length) renderStationDetail(names[0]);
-}
-
-function renderStationYearButtons(name) {
-  const wrap = document.getElementById('stationYearBtns');
-  const btns = ['ALL', ...state.years];
-  wrap.innerHTML = btns.map(y => {
-    const label = y === 'ALL' ? '전체(누적)' : `${y}년`;
-    return `<button class="year-btn ${selectedStationYear === y ? 'active' : ''}" data-y="${y}">${label}</button>`;
-  }).join('');
-  wrap.querySelectorAll('button').forEach(b => {
-    b.onclick = () => {
-      selectedStationYear = b.dataset.y;
-      renderStationDetail(name);
-    };
-  });
-}
-
-function renderStationDetail(name) {
-  const so = state.stations[name];
-  if (!so) return;
-  renderStationYearButtons(name);
-
-  const b = selectedStationYear === 'ALL' ? so.ALL : (so.byYear[selectedStationYear] || getEmptyYearBucket());
-  const abRate = b.count ? (b.abnormal / b.count * 100) : 0;
-  const badge = (b.pl + b.es >= 3 || abRate >= 20)
-    ? `<span class="badge danger">집중관리</span>`
-    : (abRate >= 12 ? `<span class="badge warn">주의</span>` : `<span class="badge ok">정상</span>`);
-  document.getElementById('stationBadge').innerHTML = badge;
-
-  const chCount = (so.chargers || []).length || 1;
-  const firstStr = (so.ALL.firstDate && so.ALL.firstDate !== '9999-99-99') ? so.ALL.firstDate : '-';
-  const activeMonths = Math.max(1, b.monthlyCnt.filter(c => c > 0).length);
-  document.getElementById('stationKpis').innerHTML = `
-    <div class="kpi-card"><div class="kpi-label">충전기 수 / 개시일</div><div class="kpi-value">${chCount}기</div><div class="kpi-sub">개시일: ${firstStr}</div></div>
-    <div class="kpi-card"><div class="kpi-label">충전건수 (${selectedStationYear === 'ALL' ? '누적' : selectedStationYear + '년'})</div><div class="kpi-value">${fmt(b.count)}건</div><div class="kpi-sub">${(so.models || []).join(', ')}</div></div>
-    <div class="kpi-card"><div class="kpi-label">총 충전량</div><div class="kpi-value">${fmt1(b.kwh)} kWh</div><div class="kpi-sub">기당 월평균 ${fmt1(b.kwh / chCount / activeMonths)} kWh</div></div>
-    <div class="kpi-card"><div class="kpi-label">총 충전요금</div><div class="kpi-value">${fmt(b.fee)}원</div></div>
-    <div class="kpi-card"><div class="kpi-label">비정상 종료율</div><div class="kpi-value">${abRate.toFixed(1)}%</div><div class="kpi-sub">PL ${b.pl} / ES ${b.es} / Other ${b.other}</div></div>
-  `;
-
-  const chList = Object.values(b.chargers).sort((c1, c2) => c1.id.localeCompare(c2.id));
-  let cHtml = `<thead><tr><th>충전기 ID</th><th>모델ID</th><th>최초충전일</th><th class="num">건수</th><th class="num">충전량(kWh)</th><th class="num">정상</th><th class="num">Other</th><th class="num">PowerLoss</th><th class="num">ES</th><th class="num">0kWh</th></tr></thead><tbody>`;
-  if (!chList.length) cHtml += `<tr><td colspan="10">해당 연도 데이터가 없습니다.</td></tr>`;
-  for (const c of chList) {
-    const cFirst = (so.ALL.chargers[c.id]?.firstDate && so.ALL.chargers[c.id].firstDate !== '9999-99-99') ? so.ALL.chargers[c.id].
+    count: 0, kwh: 0, fee: 0, pay: 0, abnormal
