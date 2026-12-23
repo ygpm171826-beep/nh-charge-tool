@@ -233,7 +233,7 @@
 <header>
   <div>
     <h1>NH Charge 운영·장애·성과보고 대시보드</h1>
-    <div class="sub">요약 JSON 초고속 로딩 · 충전소별 가동률(90% 목표선) 성과보고 · 엑셀 다운로드</div>
+    <div class="sub">요약 JSON 초고속 로딩 · 연도별/충전소별 가동률(90% 목표선) 성과보고 · 엑셀 다운로드</div>
   </div>
   <div class="upload-bar">
     <label class="upload-btn">
@@ -337,7 +337,11 @@
   <!-- 4. 콜센터·가동률 성과 -->
   <section id="tab-cs" class="tab-pane">
     <div id="csNotice" class="note">
-      코랩 폴더에 콜센터 장애접수 엑셀 파일을 함께 넣어 병합하면 월별·충전소별 운영불가일과 가동률(목표 90% 기준)이 자동 계산됩니다.
+      코랩 폴더에 콜센터 장애접수 엑셀 파일을 함께 넣어 병합하면 연도별·월별·충전소별 운영불가일과 가동률(목표 90% 기준)이 자동 계산됩니다.
+    </div>
+    <div class="station-toolbar">
+      <strong style="font-size:13px;">조회 연도:</strong>
+      <div class="year-btns" id="csYearBtns"></div>
     </div>
     <div id="uptimeReportBox" class="report-box" style="display:none;"></div>
     <div class="kpi-grid" id="csKpis"></div>
@@ -454,6 +458,7 @@ const REGION_MAP = {
 let charts = {};
 let selectedStationYear = 'ALL';
 let selectedReportYear = 'ALL';
+let selectedCsYear = 'ALL';
 
 let state = {
   loaded: false,
@@ -482,13 +487,13 @@ function daysBetween(d1, d2) {
   return Math.max(0, Math.round((t2 - t1) / 86400000));
 }
 
-function computeUptimeFromFaults(csFaults, stationNames) {
+function buildUptimeBucket(faultsList, stationNames) {
   const stCnt = Math.max(1, stationNames.length || 1);
   const mDays = {}, mCnt = {}, stDays = {}, stCntMap = {};
   const ymSet = new Set();
   let totalActionDays = 0;
 
-  for (const f of csFaults) {
+  for (const f of faultsList) {
     const d1 = String(f.date || '').trim().slice(0, 10);
     const d2 = String(f.doneDate || d1).trim().slice(0, 10);
     const stName = String(f.station || '미상').trim();
@@ -548,7 +553,7 @@ function computeUptimeFromFaults(csFaults, stationNames) {
   const avgUptime = monthly.length
     ? Number((monthly.reduce((a, b) => a + b.uptimePct, 0) / monthly.length).toFixed(2))
     : 0;
-  const totalFaults = csFaults.length;
+  const totalFaults = faultsList.length;
   return {
     stationCount: stCnt,
     periodDays: totalPeriodDays,
@@ -559,6 +564,24 @@ function computeUptimeFromFaults(csFaults, stationNames) {
     monthly,
     byStation
   };
+}
+
+function computeUptimeFromFaults(csFaults, stationNames) {
+  const overall = buildUptimeBucket(csFaults, stationNames);
+  const byYr = {};
+  for (const f of csFaults) {
+    const d1 = String(f.date || '').trim().slice(0, 10);
+    const yr = d1.slice(0, 4);
+    if (/^\d{4}$/.test(yr) && Number(yr) >= 2000) {
+      if (!byYr[yr]) byYr[yr] = [];
+      byYr[yr].push(f);
+    }
+  }
+  overall.byYear = {};
+  Object.keys(byYr).sort().forEach(yr => {
+    overall.byYear[yr] = buildUptimeBucket(byYr[yr], stationNames);
+  });
+  return overall;
 }
 
 document.querySelectorAll('nav button').forEach(btn => {
@@ -621,6 +644,8 @@ function loadFromSummaryJson(data, fileName) {
   };
   selectedStationYear = 'ALL';
   selectedReportYear = state.years.length ? state.years[state.years.length - 1] : 'ALL';
+  const csYears = state.uptime && state.uptime.byYear ? Object.keys(state.uptime.byYear).sort() : [];
+  selectedCsYear = csYears.length ? csYears[csYears.length - 1] : 'ALL';
 
   document.getElementById('fileStatus').textContent =
     `요약본 로드 완료: ${fileName} (생성 ${meta.generatedAt || '-'} / 자사 ${fmt(state.totals.count)}건 / 기준일 ${state.maxDate})`;
@@ -657,7 +682,7 @@ document.getElementById('perfFile').addEventListener('change', async (e) => {
   }
 });
 
-// ④ 엑셀 다운로드 (충전소별 가동률 포함)
+// ④ 엑셀 다운로드 (선택 연도 기준 가동률성과 시트 포함)
 document.getElementById('btnExportExcel').addEventListener('click', () => {
   if (!state.loaded) {
     alert('먼저 ① 요약 JSON 또는 ② 엑셀 파일을 불러와 주세요.');
@@ -696,9 +721,14 @@ document.getElementById('btnExportExcel').addEventListener('click', () => {
     });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sumRows), '종합요약');
 
-    // 2. 가동률성과 시트 (월별 + 충전소별)
-    const up = state.uptime || computeUptimeFromFaults(state.csFaults, Object.keys(state.stations));
+    // 2. 가동률성과 시트 (선택 연도 기준: 월별 + 충전소별)
+    const upBase = state.uptime || computeUptimeFromFaults(state.csFaults, Object.keys(state.stations));
+    const up = (upBase && selectedCsYear !== 'ALL' && upBase.byYear && upBase.byYear[selectedCsYear])
+      ? upBase.byYear[selectedCsYear]
+      : upBase;
+    const csYLabel = selectedCsYear === 'ALL' ? '전체 누적' : `${selectedCsYear}년`;
     const upRows = [
+      ['조회 기준', csYLabel],
       ['항목', '값'],
       ['목표 가동률(%)', 90],
       ['평균 가동률(%)', up.avgUptimePct],
@@ -1157,8 +1187,33 @@ function renderFaults() {
   document.getElementById('tblIssues').innerHTML = iHtml + '</tbody>';
 }
 
+function renderCsYearButtons(upBase) {
+  const wrap = document.getElementById('csYearBtns');
+  if (!wrap) return;
+  const years = upBase && upBase.byYear ? Object.keys(upBase.byYear).sort() : [];
+  const btns = [...years, 'ALL'];
+  if (selectedCsYear !== 'ALL' && !years.includes(selectedCsYear)) {
+    selectedCsYear = years.length ? years[years.length - 1] : 'ALL';
+  }
+  wrap.innerHTML = btns.map(y => {
+    const label = y === 'ALL' ? '전체(누적)' : `${y}년`;
+    return `<button class="year-btn ${selectedCsYear === y ? 'active' : ''}" data-y="${y}">${label}</button>`;
+  }).join('');
+  wrap.querySelectorAll('button').forEach(b => {
+    b.onclick = () => {
+      selectedCsYear = b.dataset.y;
+      renderCS();
+    };
+  });
+}
+
 function renderCS() {
-  const up = state.uptime || (state.csFaults.length ? computeUptimeFromFaults(state.csFaults, Object.keys(state.stations)) : null);
+  const upBase = state.uptime || (state.csFaults.length ? computeUptimeFromFaults(state.csFaults, Object.keys(state.stations)) : null);
+  renderCsYearButtons(upBase);
+  const up = (upBase && selectedCsYear !== 'ALL' && upBase.byYear && upBase.byYear[selectedCsYear])
+    ? upBase.byYear[selectedCsYear]
+    : upBase;
+  const yLabel = selectedCsYear === 'ALL' ? '전체 누적' : `${selectedCsYear}년`;
   const boxEl = document.getElementById('uptimeReportBox');
 
   if (up && up.monthly && up.monthly.length) {
@@ -1166,14 +1221,14 @@ function renderCS() {
       ? `<span class="badge ok">목표 달성 (90% 이상)</span>`
       : `<span class="badge danger">목표 미달</span>`;
     document.getElementById('csKpis').innerHTML = `
-      <div class="kpi-card"><div class="kpi-label">평균 가동률 (목표 90%)</div><div class="kpi-value">${up.avgUptimePct.toFixed(2)}%</div><div class="kpi-sub">${passBadge}</div></div>
+      <div class="kpi-card"><div class="kpi-label">평균 가동률 (${yLabel})</div><div class="kpi-value">${up.avgUptimePct.toFixed(2)}%</div><div class="kpi-sub">${passBadge}</div></div>
       <div class="kpi-card"><div class="kpi-label">총 고장접수 건수</div><div class="kpi-value">${fmt(up.totalFaults)}건</div><div class="kpi-sub">운영 ${fmt(up.stationCount)}개소 기준</div></div>
       <div class="kpi-card"><div class="kpi-label">총 운영불가(조치)일수</div><div class="kpi-value">${fmt1(up.totalActionDays)}일</div></div>
       <div class="kpi-card"><div class="kpi-label">건당 평균 조치일수</div><div class="kpi-value">${up.avgActionDays.toFixed(2)}일</div><div class="kpi-sub">신속 장애 대응</div></div>
     `;
     boxEl.style.display = 'block';
     boxEl.innerHTML =
-      `<b>[계약직 업무성과 심사 요약 문구]</b> NH Charge 운영 충전소 ${fmt(up.stationCount)}개소를 대상으로 콜센터 장애접수 기반 유지보수를 수행한 결과, ` +
+      `<b>[${yLabel} 계약직 업무성과 심사 요약 문구]</b> NH Charge 운영 충전소 ${fmt(up.stationCount)}개소를 대상으로 콜센터 장애접수 기반 유지보수를 수행한 결과, ` +
       `총 고장 <b>${fmt(up.totalFaults)}건 / 운영불가 ${fmt1(up.totalActionDays)}일</b>(건당 평균 ${up.avgActionDays.toFixed(2)}일 조치)로 관리하여 ` +
       `<b>평균 가동률 ${up.avgUptimePct.toFixed(2)}%</b>를 달성하였습니다. (목표 기준 90% 상회)`;
 
@@ -1218,11 +1273,14 @@ function renderCS() {
     document.getElementById('tblUptime').innerHTML = `<tbody><tr><td>연동된 콜센터 장애접수 데이터가 없습니다.</td></tr></tbody>`;
   }
 
+  const filteredFaults = selectedCsYear === 'ALL'
+    ? state.csFaults
+    : state.csFaults.filter(f => String(f.date || '').startsWith(selectedCsYear));
   const counts = {};
-  for (const f of state.csFaults) counts[f.station] = (counts[f.station] || 0) + 1;
+  for (const f of filteredFaults) counts[f.station] = (counts[f.station] || 0) + 1;
   const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 15);
   let html = `<thead><tr><th>충전소명</th><th class="num">고장접수 건수</th></tr></thead><tbody>`;
-  if (!top.length) html += `<tr><td colspan="2">연동된 콜센터 장애접수 데이터가 없습니다.</td></tr>`;
+  if (!top.length) html += `<tr><td colspan="2">해당 연도의 콜센터 장애접수 데이터가 없습니다.</td></tr>`;
   for (const [st, cnt] of top) html += `<tr><td>${st}</td><td class="num">${cnt}건</td></tr>`;
   document.getElementById('tblCsStations').innerHTML = html + '</tbody>';
 }
