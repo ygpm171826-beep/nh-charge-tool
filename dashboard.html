@@ -233,7 +233,7 @@
 <header>
   <div>
     <h1>NH Charge 운영·장애·성과보고 대시보드</h1>
-    <div class="sub">요약 JSON 초고속 로딩 · 연도별/충전소별 가동률(90% 목표선) 성과보고 · 엑셀 다운로드</div>
+    <div class="sub">요약 JSON 초고속 로딩 · 연도별/충전소별 가동률 · 제조사 에러이력 분석 · 엑셀 다운로드</div>
   </div>
   <div class="upload-bar">
     <label class="upload-btn">
@@ -320,6 +320,21 @@
 
   <!-- 3. 장애·이상 징후 -->
   <section id="tab-faults" class="tab-pane">
+    <div id="errorKpiWrap" class="kpi-grid" style="display:none;"></div>
+    <div id="errorChartsWrap" class="grid-2" style="display:none;">
+      <div class="card">
+        <h2>제조사별 에러 현황 (비상정지 vs 실제 에러)</h2>
+        <div class="chart-wrap"><canvas id="chartErrMaker"></canvas></div>
+      </div>
+      <div class="card">
+        <h2>상위 에러코드 Top 15 (비상정지 제외)</h2>
+        <div class="chart-wrap" style="height: 300px;"><canvas id="chartErrTop"></canvas></div>
+      </div>
+    </div>
+    <div id="errorFaultedCard" class="card" style="display:none;">
+      <h2>🚨 실제 고장(Faulted) 다발 충전기 &amp; 콜센터 미신고 의심 (일자 중복제거 기준)</h2>
+      <div class="table-wrap" style="max-height: 340px;"><table id="tblErrFaulted"></table></div>
+    </div>
     <div class="card">
       <h2>⚠️ 자동 경고: PowerLoss / EmergencyStop 2회 이상 발생 충전기</h2>
       <div class="table-wrap"><table id="tblAlerts"></table></div>
@@ -475,7 +490,8 @@ let state = {
   totals: { count: 0, kwh: 0, fee: 0, pay: 0, abnormal: 0, zeroKwh: 0, months: 1, extCount: 0, extFee: 0 },
   reportByYear: {},
   csFaults: [],
-  uptime: null
+  uptime: null,
+  errorSummary: null
 };
 
 function fmt(n) { return Math.round(n || 0).toLocaleString('ko-KR'); }
@@ -640,7 +656,8 @@ function loadFromSummaryJson(data, fileName) {
     totals: data.totals || { count: 0, kwh: 0, fee: 0, pay: 0, abnormal: 0, zeroKwh: 0, months: 1, extCount: 0, extFee: 0 },
     reportByYear: data.reportByYear || {},
     csFaults,
-    uptime: data.uptime || (csFaults.length ? computeUptimeFromFaults(csFaults, stationNames) : null)
+    uptime: data.uptime || (csFaults.length ? computeUptimeFromFaults(csFaults, stationNames) : null),
+    errorSummary: data.errorSummary || null
   };
   selectedStationYear = 'ALL';
   selectedReportYear = state.years.length ? state.years[state.years.length - 1] : 'ALL';
@@ -682,7 +699,7 @@ document.getElementById('perfFile').addEventListener('change', async (e) => {
   }
 });
 
-// ④ 엑셀 다운로드 (선택 연도 기준 가동률성과 시트 포함)
+// ④ 엑셀 다운로드 (에러이력분석 시트 포함)
 document.getElementById('btnExportExcel').addEventListener('click', () => {
   if (!state.loaded) {
     alert('먼저 ① 요약 JSON 또는 ② 엑셀 파일을 불러와 주세요.');
@@ -748,7 +765,28 @@ document.getElementById('btnExportExcel').addEventListener('click', () => {
     });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(upRows), '가동률성과');
 
-    // 3. 충전소별실적 시트
+    // 3. 에러이력분석 시트 (장애이력조회 파일 연동 시)
+    if (state.errorSummary) {
+      const es = state.errorSummary;
+      const eRows = [
+        ['구분', '값'],
+        ['전체 에러 로그 건수', es.totalRows],
+        ['비상정지(Emergency stop) 노이즈 건수', es.estopRows],
+        ['실제 기기/통신 에러 건수(비상정지 제외)', es.realErrorRows],
+        ['Faulted(고장) 로그 건수', es.faultedRows],
+        ['콜센터 미신고 고장 의심 충전기(3일 이상)', es.unreportedSuspectCount],
+        [],
+        ['제조사', '전체 건수', '비상정지 건수', '실제 에러 건수', 'Faulted 건수']
+      ];
+      (es.byMaker || []).forEach(m => eRows.push([m.maker, m.total, m.estop, m.realError, m.faulted]));
+      eRows.push([], ['상위 에러코드(비상정지 제외 Top 15)', '주요 제조사', '발생 건수']);
+      (es.topCodes || []).forEach(c => eRows.push([c.code, c.maker, c.count]));
+      eRows.push([], ['충전소', '충전기ID', '제조사', 'Faulted 로그수', '발생일수(중복제거)', '콜센터 신고여부', '최근 발생일']);
+      (es.faultedChargers || []).forEach(x => eRows.push([x.station, x.chargerId, x.maker, x.faultedCount, x.uniqueDays, x.csReported ? '신고됨' : '미신고의심', x.lastDate]));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(eRows), '에러이력분석');
+    }
+
+    // 4. 충전소별실적 시트
     const stRows = [['충전소명', '지역', '충전기수(기)', '최초충전일', '누적건수(건)', '충전량(kWh)', '충전요금(원)', '비정상종료율(%)', 'PowerLoss', 'EmergencyStop', 'Other', '0kWh건수']];
     Object.values(state.stations).sort((a, b) => b.ALL.kwh - a.ALL.kwh).forEach(s => {
       const a = s.ALL;
@@ -762,7 +800,7 @@ document.getElementById('btnExportExcel').addEventListener('click', () => {
     });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(stRows), '충전소별실적');
 
-    // 4. 장애이상징후 시트
+    // 5. 장애이상징후 시트
     const fRows = [['[PowerLoss/EmergencyStop 2회 이상 경고 충전기]'], ['충전소', '충전기ID', '모델ID', '총건수', 'PowerLoss', 'EmergencyStop', 'Other', '0kWh']];
     Object.values(state.chargers).filter(c => (c.pl + c.es) >= 2).sort((a, b) => (b.pl + b.es) - (a.pl + a.es)).forEach(c => {
       fRows.push([c.station, c.id, c.model, c.count, c.pl, c.es, c.other, c.zero]);
@@ -778,7 +816,7 @@ document.getElementById('btnExportExcel').addEventListener('click', () => {
     });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(fRows), '장애이상징후');
 
-    // 5. 농식품부보고용 시트
+    // 6. 농식품부보고용 시트
     const rb = state.reportByYear[selectedReportYear] || getEmptyRepBucket();
     const yLabel = selectedReportYear === 'ALL' ? '전체누적' : `${selectedReportYear}년`;
     const rRows = [[`보고대상 연도: ${yLabel}`], ['회원구분', '건수(건)', '건수비중(%)', '충전량(kWh)', '충전량비중(%)', '충전요금(원)', '평균단가(원/kWh)']];
@@ -796,7 +834,7 @@ document.getElementById('btnExportExcel').addEventListener('click', () => {
     });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rRows), '농식품부보고용');
 
-    // 6. 콜센터접수 시트
+    // 7. 콜센터접수 시트
     const csRows = [['접수일', '조치일수(일)', '충전소', '충전기ID', '내용']];
     state.csFaults.forEach(f => csRows.push([f.date || '', f.actionDays ?? 1, f.station || '', f.chargerId || '', f.detail || '']));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(csRows), '콜센터접수');
@@ -872,7 +910,8 @@ function processPerfData(rows) {
     totals: { count: 0, kwh: 0, fee: 0, pay: 0, abnormal: 0, zeroKwh: 0, months: 1, extCount: 0, extFee: 0 },
     reportByYear: { ALL: getEmptyRepBucket() },
     csFaults: state.csFaults,
-    uptime: state.uptime
+    uptime: state.uptime,
+    errorSummary: state.errorSummary
   };
 
   const stChargers = {}, stModels = {}, modelChargers = {};
@@ -1156,6 +1195,66 @@ function jumpToStation(name) {
 }
 
 function renderFaults() {
+  // 제조사 에러이력(장애이력조회 파일) 영역
+  const es = state.errorSummary;
+  const kpiWrap = document.getElementById('errorKpiWrap');
+  const chWrap = document.getElementById('errorChartsWrap');
+  const fCard = document.getElementById('errorFaultedCard');
+  if (es) {
+    kpiWrap.style.display = 'grid';
+    chWrap.style.display = 'grid';
+    fCard.style.display = 'block';
+    const estopPct = es.totalRows ? (es.estopRows / es.totalRows * 100).toFixed(1) : '0.0';
+    kpiWrap.innerHTML = `
+      <div class="kpi-card"><div class="kpi-label">전체 에러 로그</div><div class="kpi-value">${fmt(es.totalRows)}건</div><div class="kpi-sub">장애이력조회 기준</div></div>
+      <div class="kpi-card"><div class="kpi-label">실제 기기/통신 에러</div><div class="kpi-value">${fmt(es.realErrorRows)}건</div><div class="kpi-sub">비상정지 노이즈 제외</div></div>
+      <div class="kpi-card"><div class="kpi-label">비상정지(오조작 등)</div><div class="kpi-value">${fmt(es.estopRows)}건</div><div class="kpi-sub">전체의 ${estopPct}%</div></div>
+      <div class="kpi-card"><div class="kpi-label">콜센터 미신고 의심</div><div class="kpi-value">${fmt(es.unreportedSuspectCount)}기</div><div class="kpi-sub">Faulted 3일 이상 &amp; 미신고</div></div>
+    `;
+
+    destroyChart('chartErrMaker');
+    const makers = es.byMaker || [];
+    charts.chartErrMaker = new Chart(document.getElementById('chartErrMaker'), {
+      type: 'bar',
+      data: {
+        labels: makers.map(m => m.maker),
+        datasets: [
+          { label: '실제 에러', data: makers.map(m => m.realError), backgroundColor: '#dc2626' },
+          { label: '비상정지 노이즈', data: makers.map(m => m.estop), backgroundColor: '#cbd5e1' }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true } } }
+    });
+
+    destroyChart('chartErrTop');
+    const tops = es.topCodes || [];
+    charts.chartErrTop = new Chart(document.getElementById('chartErrTop'), {
+      type: 'bar',
+      data: {
+        labels: tops.map(t => t.code.length > 26 ? t.code.slice(0, 26) + '…' : t.code),
+        datasets: [{ label: '발생 건수', data: tops.map(t => t.count), backgroundColor: '#0f766e' }]
+      },
+      options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    });
+
+    let efHtml = `<thead><tr><th>충전소</th><th>충전기ID</th><th>제조사</th><th class="num">Faulted 로그</th><th class="num">발생일수</th><th>콜센터 신고</th><th>최근 발생일</th></tr></thead><tbody>`;
+    const fc = es.faultedChargers || [];
+    if (!fc.length) efHtml += `<tr><td colspan="7">표시할 Faulted 이력이 없습니다.</td></tr>`;
+    for (const x of fc) {
+      efHtml += `<tr class="clickable-row" onclick="jumpToStation('${x.station.replace(/'/g, "\\'")}')">
+        <td>${x.station}</td><td>${x.chargerId}</td><td>${x.maker}</td>
+        <td class="num">${fmt(x.faultedCount)}건</td><td class="num"><b>${x.uniqueDays}일</b></td>
+        <td>${x.csReported ? '<span class="badge ok">신고됨</span>' : (x.uniqueDays >= 3 ? '<span class="badge danger">미신고 의심</span>' : '<span class="badge warn">미신고</span>')}</td>
+        <td>${x.lastDate}</td></tr>`;
+    }
+    document.getElementById('tblErrFaulted').innerHTML = efHtml + '</tbody>';
+  } else {
+    kpiWrap.style.display = 'none';
+    chWrap.style.display = 'none';
+    fCard.style.display = 'none';
+  }
+
+  // 기존 충전종료사유 경고 표
   const alerts = Object.values(state.chargers).filter(c => (c.pl + c.es) >= 2).sort((a, b) => (b.pl + b.es) - (a.pl + a.es));
   let aHtml = `<thead><tr><th>충전소</th><th>충전기 ID</th><th>모델ID</th><th class="num">건수</th><th class="num">PowerLoss</th><th class="num">EmergencyStop</th><th class="num">Other</th></tr></thead><tbody>`;
   if (!alerts.length) aHtml += `<tr><td colspan="7">경고 대상 충전기가 없습니다.</td></tr>`;
